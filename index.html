@@ -1,2196 +1,2305 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="dark" data-mode="beginner">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>INDUCTION LAB — 3D 유도가열 과학 시뮬레이터</title>
+  <title>PROJECT: GRAVITY — 3D 물리 탈출 시설</title>
   <style>
-:root {
-  --bg-app: #0c1017;
-  --bg-panel: #131923;
-  --bg-surface: #1a2230;
-  --bg-input: #0f141d;
-  --text-main: #e6edf7;
-  --text-muted: #8b9bb4;
-  --border: #273244;
-  --accent: #38bdf8;
-  --accent-strong: #0284c7;
-  --warn: #ef4444;
-  --ok: #22c55e;
-  --font-sans: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace;
-}
+    :root {
+      --bg-dark: #070b12;
+      --panel-bg: rgba(10, 16, 28, 0.78);
+      --panel-border: rgba(110, 210, 255, 0.26);
+      --accent: #4be1ff;
+      --accent-warm: #ff9d42;
+      --accent-ok: #46f0a8;
+      --text-main: #e9f2ff;
+      --text-dim: #8fa6c4;
+      --danger: #ff5c6c;
+    }
 
-[data-theme="light"] {
-  --bg-app: #eef2f6;
-  --bg-panel: #f8fafc;
-  --bg-surface: #ffffff;
-  --bg-input: #e2e8f0;
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --border: #cbd5e1;
-  --accent: #0284c7;
-  --accent-strong: #0369a1;
-  --warn: #dc2626;
-  --ok: #16a34a;
-}
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
 
-*, *::before, *::after {
-  box-sizing: border-box;
-}
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Noto Sans KR", sans-serif;
+    }
 
-html, body, #app {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: var(--bg-app);
-  color: var(--text-main);
-  font-family: var(--font-sans);
-  font-size: 13px;
-}
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
 
-#app {
-  display: flex;
-  flex-direction: column;
-}
+    /* HUD Layer - Minimal, non-intrusive */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
 
-/* 상단 바 */
-.top-bar {
-  height: 52px;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
-  z-index: 20;
-}
+    #hud.active {
+      display: block;
+    }
 
-.brand-block {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  white-space: nowrap;
-}
+    .hud-top-bar {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
 
-.brand-tag {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-}
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
 
-.brand-block h1 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
+    .stage-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
 
-.telemetry-strip {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
+    .gravity-badge {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
 
-.metric {
-  display: flex;
-  flex-direction: column;
-  min-width: 74px;
-}
+    .gravity-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(75, 225, 255, 0.16);
+      border: 1px solid rgba(75, 225, 255, 0.4);
+      color: var(--accent);
+      font-weight: 600;
+    }
 
-.metric-label {
-  font-size: 10px;
-  color: var(--text-muted);
-}
+    .perf-box {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-dim);
+    }
 
-.metric-val {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-main);
-}
+    .perf-box strong {
+      color: var(--accent-ok);
+    }
 
-.header-actions {
-  display: flex;
-  gap: 6px;
-}
+    .hud-controls-hint {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 13, 24, 0.62);
+      border: 1px solid rgba(143, 166, 196, 0.2);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
 
-/* 메인 워크스페이스 */
-.workspace {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-  position: relative;
-}
+    /* Crosshair & Prompt */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 8px rgba(75, 225, 255, 0.9);
+      transition: transform 0.12s ease, background 0.12s ease, width 0.12s ease, height 0.12s ease, margin 0.12s ease;
+    }
 
-.canvas-wrap {
-  flex: 1;
-  position: relative;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
+    #crosshair.interactable {
+      width: 18px;
+      height: 18px;
+      margin: -9px 0 0 -9px;
+      background: rgba(75, 225, 255, 0.22);
+      border: 2px solid var(--accent);
+    }
 
-#sim-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-}
+    #crosshair.holding {
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      background: rgba(255, 157, 66, 0.3);
+      border: 2px solid var(--accent-warm);
+    }
 
-/* 고온 아지랑이 오버레이 */
-.mirage-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  background: radial-gradient(circle at 50% 42%, rgba(255, 180, 90, 0.06), transparent 55%);
-  backdrop-filter: blur(0px);
-  z-index: 4;
-}
+    #prompt-text {
+      position: fixed;
+      top: calc(50% + 22px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(9, 15, 28, 0.82);
+      border: 1px solid rgba(75, 225, 255, 0.38);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--text-main);
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      white-space: nowrap;
+    }
 
-/* 실험 컨트롤 바 */
-.transport-bar {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  z-index: 10;
-}
+    #prompt-text.visible {
+      opacity: 1;
+    }
 
-button, select {
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--text-main);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  padding: 5px 10px;
-  cursor: pointer;
-}
+    #objective-banner {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      color: var(--text-main);
+      text-align: center;
+      max-width: 90vw;
+    }
 
-button:hover, select:hover {
-  border-color: var(--accent);
-}
+    #toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 29, 48, 0.9);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
 
-button.active {
-  background: var(--accent-strong);
-  border-color: var(--accent);
-  color: #ffffff;
-}
+    #toast.show {
+      opacity: 1;
+    }
 
-.primary-btn {
-  background: var(--accent-strong);
-  border-color: var(--accent);
-  color: #ffffff;
-  font-weight: 600;
-}
+    /* Mobile Touch Controls */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+    }
 
-.warn-btn {
-  border-color: var(--warn);
-  color: var(--warn);
-}
+    body.touch-device #touch-controls.active {
+      display: block;
+    }
 
-/* 하단 분석 드로어 */
-.analytics-drawer {
-  height: 215px;
-  background: var(--bg-panel);
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  z-index: 12;
-}
+    body.touch-device .hud-controls-hint {
+      display: none;
+    }
 
-.drawer-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-input);
-}
+    #joystick-zone {
+      position: absolute;
+      left: 24px;
+      bottom: 28px;
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: rgba(15, 25, 42, 0.45);
+      border: 1px solid rgba(75, 225, 255, 0.35);
+      pointer-events: auto;
+      touch-action: none;
+    }
 
-.tab-btn {
-  border: none;
-  border-right: 1px solid var(--border);
-  background: transparent;
-  padding: 6px 14px;
-  color: var(--text-muted);
-}
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 52px;
+      height: 52px;
+      margin: -26px 0 0 -26px;
+      border-radius: 50%;
+      background: rgba(75, 225, 255, 0.45);
+      border: 2px solid var(--accent);
+      pointer-events: none;
+    }
 
-.tab-btn.active {
-  background: var(--bg-panel);
-  color: var(--accent);
-  font-weight: 600;
-}
+    #touch-look-zone {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 56%;
+      height: 75%;
+      pointer-events: auto;
+      touch-action: none;
+    }
 
-.drawer-body {
-  flex: 1;
-  padding: 8px 12px;
-  overflow: hidden;
-  position: relative;
-}
+    .touch-actions {
+      position: absolute;
+      right: 22px;
+      bottom: 28px;
+      display: grid;
+      grid-template-columns: repeat(2, 62px);
+      gap: 10px;
+      pointer-events: auto;
+    }
 
-.tab-pane {
-  display: none;
-  height: 100%;
-}
+    .touch-btn {
+      height: 56px;
+      border-radius: 14px;
+      background: rgba(12, 20, 35, 0.72);
+      border: 1px solid rgba(75, 225, 255, 0.42);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
 
-.tab-pane.active {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+    .touch-btn:active {
+      background: rgba(75, 225, 255, 0.32);
+    }
 
-.chart-selector {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+    /* Overlays: Title, Pause / Settings, Victory */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 30%, rgba(16, 36, 62, 0.78), rgba(5, 8, 15, 0.94));
+      backdrop-filter: blur(8px);
+    }
 
-.chart-legend {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-}
+    .overlay-screen.visible {
+      display: flex;
+    }
 
-#chart-canvas {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-}
+    .panel {
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: rgba(11, 18, 32, 0.92);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
 
-.table-scroll {
-  overflow: auto;
-  flex: 1;
-}
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
+    h1 {
+      margin: 6px 0 10px;
+      font-size: 32px;
+      letter-spacing: 0.04em;
+    }
 
-th, td {
-  padding: 5px 8px;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-}
+    h2 {
+      margin: 0 0 14px;
+      font-size: 22px;
+    }
 
-th {
-  color: var(--text-muted);
-  position: sticky;
-  top: 0;
-  background: var(--bg-surface);
-}
+    p.lead {
+      margin: 0 0 20px;
+      color: var(--text-dim);
+      font-size: 14px;
+      line-height: 1.6;
+    }
 
-.preset-grid, .save-load-row, .compare-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
 
-.model-info p {
-  margin: 4px 0;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
+    .info-box {
+      background: rgba(18, 29, 50, 0.72);
+      border: 1px solid rgba(110, 210, 255, 0.16);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
 
-/* 우측 제어 패널 */
-.control-panel {
-  width: 340px;
-  background: var(--bg-panel);
-  border-left: 1px solid var(--border);
-  overflow-y: auto;
-  padding: 10px 12px 24px;
-  z-index: 15;
-}
+    .info-box strong {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 6px;
+    }
 
-.panel-section {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-}
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(143, 166, 196, 0.14);
+      font-size: 13.5px;
+    }
 
-.panel-section:last-child {
-  border-bottom: none;
-}
+    .setting-row:last-child {
+      border-bottom: none;
+    }
 
-.panel-section h2 {
-  margin: 0 0 10px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent);
-}
+    select, input[type="range"] {
+      accent-color: var(--accent);
+    }
 
-.control-row {
-  margin-bottom: 10px;
-}
+    select {
+      background: #101b30;
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
 
-.row-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 3px;
-}
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
 
-.val-readout {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--accent);
-}
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 13.5px;
+      font-weight: 700;
+      transition: transform 0.1s ease, filter 0.15s ease, background 0.15s ease;
+    }
 
-select, input[type="range"] {
-  width: 100%;
-}
+    button:active {
+      transform: scale(0.98);
+    }
 
-input[type="range"] {
-  accent-color: var(--accent);
-  cursor: pointer;
-}
+    .btn-primary {
+      background: linear-gradient(135deg, #2cc9ff, #4ef2c2);
+      color: #05101b;
+    }
 
-.help-text {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--text-muted);
-}
+    .btn-secondary {
+      background: rgba(75, 225, 255, 0.14);
+      border: 1px solid rgba(75, 225, 255, 0.35);
+      color: var(--text-main);
+    }
 
-.toggle-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
+    .btn-danger {
+      background: rgba(255, 92, 108, 0.16);
+      border: 1px solid rgba(255, 92, 108, 0.4);
+      color: #ff9ba5;
+    }
 
-.vis-chip {
-  text-align: left;
-  font-size: 11px;
-  padding: 6px 8px;
-}
+    .stage-select-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
 
-/* 초보자 모드 숨김 항목 */
-[data-mode="beginner"] .expert-only {
-  display: none;
-}
+    .stage-chip {
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: rgba(22, 36, 62, 0.85);
+      border: 1px solid rgba(110, 210, 255, 0.24);
+      color: var(--text-main);
+    }
 
-.mobile-only {
-  display: none;
-}
+    .stage-chip.active {
+      border-color: var(--accent);
+      background: rgba(75, 225, 255, 0.22);
+      color: var(--accent);
+    }
 
-@media (max-width: 900px) {
-  .mobile-only {
-    display: inline-block;
-  }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 18px 0;
+    }
 
-  .control-panel {
-    position: fixed;
-    top: 52px;
-    right: 0;
-    bottom: 0;
-    width: min(88vw, 340px);
-    transform: translateX(100%);
-    transition: transform 0.22s ease;
-    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
-  }
+    .stat-card {
+      background: rgba(18, 29, 50, 0.8);
+      border: 1px solid rgba(110, 210, 255, 0.22);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
 
-  .control-panel.open {
-    transform: translateX(0);
-  }
+    .stat-card .val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent-ok);
+    }
 
-  .analytics-drawer {
-    height: 185px;
-  }
+    .stat-card .lbl {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+  </style>
 
-  .telemetry-strip {
-    gap: 10px;
-  }
-
-  .metric {
-    min-width: 62px;
-  }
-}
-</style>
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+        "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
       }
     }
   </script>
 </head>
 <body>
-  <div id="app">
-    <!-- 상단 계측 헤더 -->
-    <header class="top-bar">
-      <div class="brand-block">
-        <span class="brand-tag">RF INDUCTION // 3D LAB</span>
-        <h1>INDUCTION LAB</h1>
-      </div>
+  <canvas id="game-canvas"></canvas>
 
-      <div class="telemetry-strip" aria-label="실시간 계측치">
-        <div class="metric">
-          <span class="metric-label">최고 온도</span>
-          <span id="hud-tmax" class="metric-val">25.0 °C</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">평균 온도</span>
-          <span id="hud-tavg" class="metric-val">25.0 °C</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">흡수 전력</span>
-          <span id="hud-pabs" class="metric-val">0.0 W</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">효율</span>
-          <span id="hud-eff" class="metric-val">0.0 %</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">성능</span>
-          <span id="hud-fps" class="metric-val">-- FPS</span>
+  <!-- Minimal HUD -->
+  <div id="hud">
+    <div class="hud-top-bar">
+      <div class="hud-card">
+        <div class="stage-title" id="hud-stage">STAGE 01 / 05 — KINETIC LOCK</div>
+        <div class="gravity-badge">
+          <span>중력:</span>
+          <span class="gravity-pill" id="hud-gravity">DOWN · 1.00g</span>
         </div>
       </div>
 
-      <div class="header-actions">
-        <button id="btn-mode" class="tool-btn" title="초보자 모드와 전문가 모드 전환">초보자 모드</button>
-        <button id="btn-theme" class="tool-btn" title="다크 모드와 라이트 모드 전환">라이트 모드</button>
-        <button id="btn-panel" class="tool-btn mobile-only" title="제어 패널 열기/닫기">제어판</button>
-      </div>
-    </header>
-
-    <!-- 메인 3D 실험 공간 -->
-    <main class="workspace">
-      <div id="canvas-wrap" class="canvas-wrap">
-        <canvas id="sim-canvas"></canvas>
-        <div id="mirage-overlay" class="mirage-overlay" aria-hidden="true"></div>
-
-        <!-- 실험 제어 플로팅 바 -->
-        <div class="transport-bar">
-          <button id="btn-start" class="primary-btn" title="유도가열 실험 시작">실험 시작</button>
-          <button id="btn-pause" class="tool-btn" title="시뮬레이션 일시정지 및 재개">일시정지</button>
-          <button id="btn-poweroff" class="warn-btn" title="전원 차단 (자연 냉각 시작)">전원 차단</button>
-          <button id="btn-reset" class="tool-btn" title="실험 상태 초기화">초기화</button>
-          <button id="btn-autorotate" class="tool-btn" title="자동 카메라 회전 토글">자동 회전</button>
-          <button id="btn-screenshot" class="tool-btn" title="현재 3D 화면 저장">스크린샷</button>
-          <button id="btn-csv" class="tool-btn" title="측정 데이터 CSV 다운로드">CSV 저장</button>
-        </div>
-
-        <!-- 하단 실시간 그래프 & 비교 패널 -->
-        <section class="analytics-drawer" id="analytics-drawer">
-          <div class="drawer-tabs">
-            <button class="tab-btn active" data-tab="graphs">실시간 그래프</button>
-            <button class="tab-btn" data-tab="compare">재질 비교</button>
-            <button class="tab-btn" data-tab="presets">프리셋 &amp; 저장</button>
-            <button class="tab-btn" data-tab="model">물리 모델 정보</button>
-          </div>
-
-          <div class="drawer-body">
-            <div id="tab-graphs" class="tab-pane active">
-              <div class="chart-selector">
-                <label for="chart-metric">표시 항목:</label>
-                <select id="chart-metric">
-                  <option value="temp">온도 (최고 / 평균 / 최저, °C)</option>
-                  <option value="power">전력 (입력 / 흡수 / 냉각손실, W)</option>
-                  <option value="energy">누적 소비 에너지 (J)</option>
-                  <option value="efficiency">가열 효율 (%)</option>
-                  <option value="bfield">자기장 세기 (mT)</option>
-                  <option value="rate">가열/냉각 속도 (°C/s)</option>
-                </select>
-                <span id="chart-legend" class="chart-legend"></span>
-              </div>
-              <canvas id="chart-canvas" width="900" height="170"></canvas>
-            </div>
-
-            <div id="tab-compare" class="tab-pane">
-              <div class="compare-toolbar">
-                <button id="btn-record-run" class="tool-btn">현재 재질 스냅샷 기록</button>
-                <button id="btn-clear-runs" class="tool-btn">기록 지우기</button>
-              </div>
-              <div class="table-scroll">
-                <table id="compare-table">
-                  <thead>
-                    <tr>
-                      <th>재질</th>
-                      <th>최고온도</th>
-                      <th>평균온도</th>
-                      <th>흡수전력</th>
-                      <th>표피깊이 δ</th>
-                      <th>퀴리온도</th>
-                    </tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div id="tab-presets" class="tab-pane">
-              <div class="preset-grid">
-                <button class="tool-btn preset-btn" data-preset="steel-curie">탄소강 퀴리점 돌파 (35 kHz)</button>
-                <button class="tool-btn preset-btn" data-preset="copper-hf">구리 고주파 가열 (120 kHz)</button>
-                <button class="tool-btn preset-btn" data-preset="graphite-crucible">흑연 도가니 가열 (60 kHz)</button>
-                <button class="tool-btn preset-btn" data-preset="ceramic-insulator">세라믹 비자성·절연 대조</button>
-              </div>
-              <div class="save-load-row">
-                <button id="btn-save-state" class="tool-btn">조건 저장 (JSON)</button>
-                <button id="btn-load-state" class="tool-btn">저장 조건 불러오기</button>
-              </div>
-            </div>
-
-            <div id="tab-model" class="tab-pane model-info">
-              <p><strong>전자기 유도 &amp; 표피 효과:</strong> 코일 전류 $I$, 권수 $N$, 반지름 $R$, 간격 $d$ 및 주파수 $f$로부터 실효 자기장 $B_{\text{rms}}$와 표피 깊이 $\delta = \sqrt{2/(\omega \mu_0 \mu_r \sigma)}$를 계산합니다.</p>
-              <p><strong>강자성 및 퀴리 온도:</strong> 철·탄소강 등 강자성체는 $T &lt; T_C$에서 높은 상대 투자율 $\mu_r$을 가지며, $T \ge T_C$에 접근하면 상자성 상태로 전이하며 $\mu_r \to 1$로 감소합니다.</p>
-              <p><strong>열전달:</strong> 원통형 시편 반경 방향 격자에 대해 열전도 $k(T)$, 강제/자연 대류 $h$, 흑체 열복사 $\varepsilon \sigma_{\text{SB}}(T^4 - T_{\text{amb}}^4)$를 수치 적분합니다.</p>
-            </div>
-          </div>
-        </section>
+      <div class="hud-controls-hint">
+        WASD 이동 · Shift 달리기 · Ctrl 앉기 · Space 점프 · E/좌클릭 잡기 · 우클릭 던지기 · R 재시작 · ESC 설정
       </div>
 
-      <!-- 우측 실험 제어 패널 -->
-      <aside id="control-panel" class="control-panel">
-        <div class="panel-section">
-          <h2>가열 대상 및 코일</h2>
-          <div class="control-row">
-            <label for="sel-material">가열 대상 재질</label>
-            <select id="sel-material"></select>
-            <small class="help-text">재질의 전기전도도, 열전도도, 비열, 밀도, 퀴리 온도가 반영됩니다.</small>
-          </div>
+      <div class="hud-card perf-box">
+        <div><strong id="hud-fps">60 FPS</strong> (<span id="hud-ms">16.7</span> ms)</div>
+        <div id="hud-quality">품질: AUTO</div>
+      </div>
+    </div>
 
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-voltage">입력 전압</label>
-              <span id="val-voltage" class="val-readout">120 V</span>
-            </div>
-            <input id="inp-voltage" type="range" min="10" max="480" step="5" value="120" />
-            <small class="help-text">전원 공급 전압입니다. 코일 임피던스 변화에 따라 전류와 연동됩니다.</small>
-          </div>
+    <div id="crosshair"></div>
+    <div id="prompt-text">[E] 물체 잡기</div>
+    <div id="toast">체크포인트 저장됨</div>
+    <div id="objective-banner">목표: 압력판을 활성화해 보안문을 여세요.</div>
+  </div>
 
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-current">코일 전류 (RMS)</label>
-              <span id="val-current" class="val-readout">240 A</span>
-            </div>
-            <input id="inp-current" type="range" min="10" max="800" step="5" value="240" />
-            <small class="help-text">코일에 흐르는 교류 실효 전류입니다. 자기장 세기에 직접 영향을 줍니다.</small>
-          </div>
+  <!-- Touch Controls for Mobile / Tablet -->
+  <div id="touch-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="touch-look-zone"></div>
+    <div class="touch-actions">
+      <button class="touch-btn" id="btn-touch-grab">잡기/던지기</button>
+      <button class="touch-btn" id="btn-touch-jump">점프</button>
+      <button class="touch-btn" id="btn-touch-crouch">앉기</button>
+      <button class="touch-btn" id="btn-touch-pause">메뉴</button>
+    </div>
+  </div>
 
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-freq">교류 주파수</label>
-              <span id="val-freq" class="val-readout">50 kHz</span>
-            </div>
-            <input id="inp-freq" type="range" min="5" max="250" step="1" value="50" />
-            <small class="help-text">주파수가 높을수록 표피 깊이가 얇아지고 표면 유도 가열이 집중됩니다.</small>
-          </div>
+  <!-- Title Screen -->
+  <div id="title-screen" class="overlay-screen visible">
+    <div class="panel">
+      <div class="eyebrow">ORBITAL RESEARCH FACILITY · SECTOR 09</div>
+      <h1>PROJECT: GRAVITY</h1>
+      <p class="lead">
+        중력 벡터와 질량·관성·반발력을 제어하며 5개의 물리 격리 구역을 돌파하고 탈출 게이트에 도달하세요.
+      </p>
 
-          <div class="control-row expert-only">
-            <div class="row-head">
-              <label for="inp-turns">코일 감은 횟수</label>
-              <span id="val-turns" class="val-readout">6 회</span>
-            </div>
-            <input id="inp-turns" type="range" min="2" max="14" step="1" value="6" />
-            <small class="help-text">솔레노이드 코일의 권수입니다.</small>
-          </div>
-
-          <div class="control-row expert-only">
-            <div class="row-head">
-              <label for="inp-radius">코일 반지름</label>
-              <span id="val-radius" class="val-readout">45 mm</span>
-            </div>
-            <input id="inp-radius" type="range" min="28" max="75" step="1" value="45" />
-            <small class="help-text">코일 중심축에서 튜브 중심까지의 반경입니다.</small>
-          </div>
-
-          <div class="control-row expert-only">
-            <div class="row-head">
-              <label for="inp-pitch">코일 간격</label>
-              <span id="val-pitch" class="val-readout">14 mm</span>
-            </div>
-            <input id="inp-pitch" type="range" min="8" max="28" step="1" value="14" />
-            <small class="help-text">인접한 코일 턴 간 중심 거리입니다.</small>
-          </div>
+      <div class="grid-2">
+        <div class="info-box">
+          <strong>조작 가이드</strong>
+          이동: WASD · 달리기: Shift · 앉기: Ctrl / C · 점프: Space<br />
+          물체 잡기/놓기: E 또는 좌클릭 · 던지기: 우클릭 / Q<br />
+          현재 스테이지/체크포인트 재시작: R · 일시정지/설정: ESC
         </div>
-
-        <div class="panel-section">
-          <h2>시편 배치 및 냉각 환경</h2>
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-size">가열 대상 크기 (직경)</label>
-              <span id="val-size" class="val-readout">36 mm</span>
-            </div>
-            <input id="inp-size" type="range" min="12" max="60" step="1" value="36" />
-            <small class="help-text">코일 내부 시편의 지름입니다. 열용량과 결합 효율이 변합니다.</small>
-          </div>
-
-          <div class="control-row expert-only">
-            <div class="row-head">
-              <label for="inp-pos">가열 대상 위치 (축 방향)</label>
-              <span id="val-pos" class="val-readout">0 mm</span>
-            </div>
-            <input id="inp-pos" type="range" min="-45" max="45" step="1" value="0" />
-            <small class="help-text">코일 중앙(0 mm) 기준 상하 위치입니다. 중앙에서 벗어날수록 자속이 약해집니다.</small>
-          </div>
-
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-ambient">주변 온도</label>
-              <span id="val-ambient" class="val-readout">25 °C</span>
-            </div>
-            <input id="inp-ambient" type="range" min="-10" max="80" step="1" value="25" />
-            <small class="help-text">실험실 주변 공기 온도입니다.</small>
-          </div>
-
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-cooling">냉각 강도</label>
-              <span id="val-cooling" class="val-readout">1.0x</span>
-            </div>
-            <input id="inp-cooling" type="range" min="0.2" max="4.0" step="0.1" value="1.0" />
-            <small class="help-text">공기 대류 및 냉각 기류 강도 배율입니다.</small>
-          </div>
-
-          <div class="control-row">
-            <div class="row-head">
-              <label for="inp-speed">시뮬레이션 시간 배속</label>
-              <span id="val-speed" class="val-readout">1.0x</span>
-            </div>
-            <input id="inp-speed" type="range" min="0.1" max="10.0" step="0.1" value="1.0" />
-            <small class="help-text">물리 시간 진행 속도입니다. 높은 배속에서도 수치 안정성을 유지합니다.</small>
-          </div>
+        <div class="info-box">
+          <strong>물리 시스템</strong>
+          합금·텅스텐·탄성 폴리머·고마찰 블록 등 재질별 질량과 반발력 차이를 활용하고, 중력 전환 단말 및 이동 발판으로 길을 여세요.
         </div>
+      </div>
 
-        <div class="panel-section">
-          <h2>과학적 시각화 레이어</h2>
-          <div id="vis-toggles" class="toggle-grid"></div>
+      <div class="info-box" style="margin-bottom: 18px;">
+        <strong>스테이지 선택 (실습/테스트용 바로 이동 가능)</strong>
+        <div class="stage-select-list" id="title-stage-list"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-start">시설 진입 (START)</button>
+        <button class="btn-secondary" id="btn-open-settings-title">그래픽 · 감도 · 사운드 설정</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause & Settings Modal -->
+  <div id="pause-screen" class="overlay-screen">
+    <div class="panel">
+      <div class="eyebrow">FACILITY PAUSED</div>
+      <h2>일시정지 및 시스템 설정</h2>
+
+      <div class="setting-row">
+        <span>그래픽 품질 (Bloom · 그림자 · 해상도 스케일)</span>
+        <select id="opt-quality">
+          <option value="auto">Auto (FPS 자동 조절)</option>
+          <option value="high">High (고품질)</option>
+          <option value="medium">Medium (균형)</option>
+          <option value="low">Low (고성능)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>마우스 시점 감도 (<span id="val-sensitivity">1.00</span>)</span>
+        <input type="range" id="opt-sensitivity" min="0.2" max="2.5" step="0.05" value="1.0" />
+      </div>
+
+      <div class="setting-row">
+        <span>마스터 볼륨 (<span id="val-volume">70</span>%)</span>
+        <input type="range" id="opt-volume" min="0" max="100" step="1" value="70" />
+      </div>
+
+      <div class="setting-row">
+        <span>FPS & 프레임 시간 표시</span>
+        <select id="opt-show-perf">
+          <option value="true">표시</option>
+          <option value="false">숨김</option>
+        </select>
+      </div>
+
+      <div class="info-box" style="margin-top: 12px;">
+        <strong>스테이지 이동</strong>
+        <div class="stage-select-list" id="pause-stage-list"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-resume">계속하기</button>
+        <button class="btn-secondary" id="btn-restart-stage">현재 스테이지 재시작 (R)</button>
+        <button class="btn-danger" id="btn-to-title">타이틀 화면으로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Screen -->
+  <div id="victory-screen" class="overlay-screen">
+    <div class="panel">
+      <div class="eyebrow">ESCAPE SEQUENCE COMPLETE</div>
+      <h1>시설 탈출 성공</h1>
+      <p class="lead">
+        모든 5개의 중력 물리 격리 구역을 통과하고 외부 에어록에 도달했습니다.
+      </p>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="val" id="stat-time">00:00</div>
+          <div class="lbl">총 소요 시간</div>
         </div>
-      </aside>
-    </main>
+        <div class="stat-card">
+          <div class="val" id="stat-restarts">0</div>
+          <div class="lbl">재시작 횟수</div>
+        </div>
+        <div class="stat-card">
+          <div class="val" id="stat-fps">60</div>
+          <div class="lbl">평균 FPS</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-play-again">처음부터 다시 플레이</button>
+      </div>
+    </div>
   </div>
 
   <script type="module">
-/**
- * 재질 물성 데이터베이스 (SI 단위계 기반)
- * sigma0: 기준 전기전도도 [S/m]
- * k0: 기준 열전도도 [W/(m·K)]
- * cp0: 기준 비열 [J/(kg·K)]
- * rho: 밀도 [kg/m³]
- * muR0: 기준 상대 투자율 (비자성체 ~ 1, 강자성체 > 1)
- * curieTempC: 퀴리 온도 [°C] (해당 시 null)
- * emissivity: 열복사 방사율 [0..1]
- * baseColor: 3D 재질 기본 HEX 색상
- * metalness / roughness: PBR 금속성 및 거칠기
- * conductive: 유도 전류(와전류) 발생 여부
- */
-export const MATERIALS = {
-  iron: {
-    id: 'iron',
-    name: '철 (Pure Fe)',
-    sigma0: 1.0e7,
-    k0: 80.2,
-    cp0: 449,
-    rho: 7874,
-    muR0: 250,
-    curieTempC: 770,
-    emissivity: 0.25,
-    baseColor: '#7b828c',
-    metalness: 0.9,
-    roughness: 0.34,
-    conductive: true
-  },
-  carbon_steel: {
-    id: 'carbon_steel',
-    name: '탄소강 (AISI 1045)',
-    sigma0: 5.9e6,
-    k0: 49.8,
-    cp0: 486,
-    rho: 7850,
-    muR0: 160,
-    curieTempC: 750,
-    emissivity: 0.32,
-    baseColor: '#666d78',
-    metalness: 0.88,
-    roughness: 0.38,
-    conductive: true
-  },
-  stainless_steel: {
-    id: 'stainless_steel',
-    name: '스테인리스강 (304)',
-    sigma0: 1.45e6,
-    k0: 16.2,
-    cp0: 500,
-    rho: 8000,
-    muR0: 1.05,
-    curieTempC: null,
-    emissivity: 0.35,
-    baseColor: '#b7c0ca',
-    metalness: 0.92,
-    roughness: 0.25,
-    conductive: true
-  },
-  copper: {
-    id: 'copper',
-    name: '구리 (OFHC Cu)',
-    sigma0: 5.96e7,
-    k0: 401.0,
-    cp0: 385,
-    rho: 8960,
-    muR0: 0.999994,
-    curieTempC: null,
-    emissivity: 0.08,
-    baseColor: '#d97742',
-    metalness: 0.96,
-    roughness: 0.18,
-    conductive: true
-  },
-  aluminum: {
-    id: 'aluminum',
-    name: '알루미늄 (6061)',
-    sigma0: 3.77e7,
-    k0: 167.0,
-    cp0: 896,
-    rho: 2700,
-    muR0: 1.000022,
-    curieTempC: null,
-    emissivity: 0.12,
-    baseColor: '#cfd6de',
-    metalness: 0.93,
-    roughness: 0.24,
-    conductive: true
-  },
-  titanium: {
-    id: 'titanium',
-    name: '티타늄 (Ti-6Al-4V)',
-    sigma0: 5.8e5,
-    k0: 6.7,
-    cp0: 526,
-    rho: 4430,
-    muR0: 1.00018,
-    curieTempC: null,
-    emissivity: 0.42,
-    baseColor: '#8d939e',
-    metalness: 0.86,
-    roughness: 0.36,
-    conductive: true
-  },
-  tungsten: {
-    id: 'tungsten',
-    name: '텅스텐 (W)',
-    sigma0: 1.82e7,
-    k0: 173.0,
-    cp0: 132,
-    rho: 19250,
-    muR0: 1.00007,
-    curieTempC: null,
-    emissivity: 0.28,
-    baseColor: '#6d7480',
-    metalness: 0.95,
-    roughness: 0.27,
-    conductive: true
-  },
-  graphite: {
-    id: 'graphite',
-    name: '흑연 (Graphite)',
-    sigma0: 1.0e5,
-    k0: 120.0,
-    cp0: 710,
-    rho: 1750,
-    muR0: 0.9998,
-    curieTempC: null,
-    emissivity: 0.82,
-    baseColor: '#2f343b',
-    metalness: 0.25,
-    roughness: 0.65,
-    conductive: true
-  },
-  glass: {
-    id: 'glass',
-    name: '유리 (Borosilicate)',
-    sigma0: 1.0e-12,
-    k0: 1.14,
-    cp0: 830,
-    rho: 2230,
-    muR0: 1.0,
-    curieTempC: null,
-    emissivity: 0.9,
-    baseColor: '#9ad0e5',
-    metalness: 0.05,
-    roughness: 0.08,
-    conductive: false
-  },
-  ceramic: {
-    id: 'ceramic',
-    name: '세라믹 (Alumina Al2O3)',
-    sigma0: 1.0e-13,
-    k0: 30.0,
-    cp0: 780,
-    rho: 3950,
-    muR0: 1.0,
-    curieTempC: null,
-    emissivity: 0.78,
-    baseColor: '#d9d2c5',
-    metalness: 0.04,
-    roughness: 0.45,
-    conductive: false
-  }
-};
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import * as CANNON from 'cannon-es';
 
-/**
- * 온도(°C)에 따른 유효 물성 계산
- */
-export function getEffectiveProperties(mat, tempC) {
-  const deltaT = Math.max(0, tempC - 20);
-
-  // 온도가 오르면 금속 전기전도도는 감소 (흑연·반도체성 물질은 소폭 증가로 모델링)
-  const sigma = mat.conductive
-    ? mat.id === 'graphite'
-      ? mat.sigma0 * (1 + 0.00025 * deltaT)
-      : Math.max(1e4, mat.sigma0 / (1 + 0.0038 * deltaT))
-    : mat.sigma0;
-
-  // 열전도도 온도 의존성
-  const k = Math.max(0.5, mat.k0 * (1 - 0.0002 * deltaT));
-
-  // 비열 온도 의존성 (Dulong-Petit 및 고온 상승 반영)
-  const cp = mat.cp0 * (1 + 0.00028 * deltaT);
-
-  // 강자성체 상대 투자율 및 퀴리 온도 전이
-  let muR = mat.muR0;
-  if (mat.curieTempC !== null && mat.muR0 > 1.5) {
-    const tc = mat.curieTempC;
-    if (tempC >= tc) {
-      muR = 1.0;
-    } else {
-      // 퀴리 온도 근처에서 급격히 감쇠하는 매끄러운 전이 함수
-      const ratio = Math.max(0, (tc - tempC) / (tc - 20));
-      const transition = Math.pow(ratio, 0.35);
-      muR = 1.0 + (mat.muR0 - 1.0) * transition;
-    }
-  }
-
-  return { sigma, k, cp, rho: mat.rho, muR, emissivity: mat.emissivity };
-}
-
-
-const MU0 = 4 * Math.PI * 1e-7; // 진공 투자율 [H/m]
-const SIGMA_SB = 5.670374419e-8; // 슈테판-볼츠만 상수 [W/(m²·K⁴)]
-const NUM_SHELLS = 10; // 반경 방향 열전도 쉘 개수 (중심 -> 표면)
-
-export class InductionPhysicsEngine {
-  constructor() {
-    this.params = {
-      materialId: 'carbon_steel',
-      voltage: 120,       // [V]
-      current: 240,       // [A RMS]
-      frequencyKHz: 50,   // [kHz]
-      turns: 6,           // [회]
-      coilRadiusMm: 45,   // [mm]
-      coilPitchMm: 14,    // [mm]
-      targetDiamMm: 36,   // [mm]
-      targetPosMm: 0,     // [mm]
-      ambientTempC: 25,   // [°C]
-      coolingFactor: 1.0, // [배율]
-      timeScale: 1.0      // [배속]
-    };
-
-    this.running = false;
-    this.paused = false;
-    this.powerOn = false;
-    this.simTime = 0;       // [s]
-    this.phase = 0;         // AC 위상 [rad]
-
-    // 시편 높이 고정값 [m] (60 mm)
-    this.targetHeightM = 0.06;
-
-    // 반경 방향 온도 배열 (0: 중심, NUM_SHELLS - 1: 외곽 표면) [°C]
-    this.shells = new Float64Array(NUM_SHELLS);
-    this.prevAvgTempC = this.params.ambientTempC;
-
-    // 전력 및 에너지 누적치
-    this.inputPowerW = 0;
-    this.absorbedPowerW = 0;
-    this.coolingLossW = 0;
-    this.cumulativeEnergyJ = 0;
-    this.heatingEfficiencyPct = 0;
-    this.bFieldTesla = 0;
-    this.skinDepthMm = Infinity;
-    this.heatingRateCs = 0;
-
-    this.reset(this.params.ambientTempC);
-  }
-
-  reset(ambientTempC = this.params.ambientTempC) {
-    this.running = false;
-    this.paused = false;
-    this.powerOn = false;
-    this.simTime = 0;
-    this.phase = 0;
-    this.shells.fill(ambientTempC);
-    this.prevAvgTempC = ambientTempC;
-    this.cumulativeEnergyJ = 0;
-    this.heatingRateCs = 0;
-    this.recomputeInstantaneous(0.016);
-  }
-
-  startExperiment() {
-    this.running = true;
-    this.paused = false;
-    this.powerOn = true;
-  }
-
-  togglePause() {
-    if (!this.running && !this.paused) return;
-    this.paused = !this.paused;
-  }
-
-  cutPower() {
-    // 전원을 차단해도 열전도·대류·복사에 의해 점차 냉각됨
-    this.powerOn = false;
-  }
-
-  /**
-   * 전압과 전류의 상호 연관성을 유지하며 파라미터 갱신
-   */
-  setParam(key, rawValue) {
-    const val = typeof rawValue === 'string' ? rawValue : Number(rawValue);
-    this.params[key] = val;
-
-    if (key === 'voltage') {
-      // 코일 임피던스 기준 권고 전류와 연동 (사용자 직접 전류 조작과 조화)
-      const zCoil = this.estimateCoilImpedance();
-      const coupledCurrent = Math.min(800, Math.max(10, Math.round((val / zCoil) * 18)));
-      this.params.current = coupledCurrent;
-    } else if (key === 'current') {
-      const zCoil = this.estimateCoilImpedance();
-      const coupledVoltage = Math.min(480, Math.max(10, Math.round((val / 18) * zCoil)));
-      this.params.voltage = coupledVoltage;
-    } else if (key === 'ambientTempC' && !this.running && this.simTime === 0) {
-      this.shells.fill(val);
-      this.prevAvgTempC = val;
-    }
-
-    this.recomputeInstantaneous(0.016);
-  }
-
-  estimateCoilImpedance() {
-    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
-    const rM = this.params.coilRadiusMm * 1e-3;
-    const lenM = Math.max(0.01, this.params.turns * this.params.coilPitchMm * 1e-3);
-    const lHenry = (MU0 * this.params.turns * this.params.turns * Math.PI * rM * rM) / lenM;
-    return Math.max(0.4, omega * lHenry * 0.25);
-  }
-
-  getStats() {
-    let tMax = -Infinity;
-    let tMin = Infinity;
-    let tSum = 0;
-    for (let i = 0; i < NUM_SHELLS; i++) {
-      const t = this.shells[i];
-      if (t > tMax) tMax = t;
-      if (t < tMin) tMin = t;
-      tSum += t;
-    }
-    const tAvg = tSum / NUM_SHELLS;
-
-    return {
-      simTime: this.simTime,
-      phase: this.phase,
-      powerOn: this.powerOn,
-      running: this.running && !this.paused,
-      tMax,
-      tAvg,
-      tMin,
-      shells: Array.from(this.shells),
-      inputPowerW: this.inputPowerW,
-      absorbedPowerW: this.absorbedPowerW,
-      coolingLossW: this.coolingLossW,
-      cumulativeEnergyJ: this.cumulativeEnergyJ,
-      heatingEfficiencyPct: this.heatingEfficiencyPct,
-      bFieldTesla: this.bFieldTesla,
-      bFieldMt: this.bFieldTesla * 1e3,
-      skinDepthMm: this.skinDepthMm,
-      heatingRateCs: this.heatingRateCs,
-      material: MATERIALS[this.params.materialId]
-    };
-  }
-
-  /**
-   * 물리 시간 dtSec 진행 (내부 서브스텝으로 수치 안정성 확보)
-   */
-  step(realDtSec) {
-    if (!this.running || this.paused) {
-      this.recomputeInstantaneous(Math.max(0.001, realDtSec));
-      return;
-    }
-
-    const totalSimDt = Math.min(0.25, Math.max(0, realDtSec)) * this.params.timeScale;
-    if (totalSimDt <= 0) return;
-
-    // 서브스텝 분할 (최대 2 ms 간격으로 열전도 명시적 적분 안정화)
-    const maxSubDt = 0.002;
-    const subSteps = Math.max(1, Math.min(120, Math.ceil(totalSimDt / maxSubDt)));
-    const dt = totalSimDt / subSteps;
-
-    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
-
-    for (let s = 0; s < subSteps; s++) {
-      this.simTime += dt;
-      if (this.powerOn) {
-        this.phase = (this.phase + omega * dt) % (2 * Math.PI);
+    /* =========================================================================
+       1. SOUND ENGINE (Web Audio API Procedural Synthesizer + Ambience)
+       ========================================================================= */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.ambienceGain = null;
+        this.volume = 0.7;
+        this.initialized = false;
       }
-      this.advanceSubstep(dt);
-    }
 
-    this.heatingRateCs = (this.getStats().tAvg - this.prevAvgTempC) / Math.max(1e-6, totalSimDt);
-    this.prevAvgTempC = this.getStats().tAvg;
-  }
-
-  advanceSubstep(dt) {
-    const mat = MATERIALS[this.params.materialId];
-    const statsBefore = this.getStats();
-    const props = getEffectiveProperties(mat, statsBefore.tAvg);
-
-    const coilRadiusM = this.params.coilRadiusMm * 1e-3;
-    const targetRadiusM = (this.params.targetDiamMm * 0.5) * 1e-3;
-    const coilLenM = Math.max(0.012, this.params.turns * this.params.coilPitchMm * 1e-3);
-    const offsetM = Math.abs(this.params.targetPosMm) * 1e-3;
-
-    // 축 이탈에 따른 자속 결합 감소 계수
-    const axialCoupling = Math.exp(-Math.pow(offsetM / (coilLenM * 0.75 + 0.015), 2));
-    // 직경 결합 계수 (코일 내경 이내일 때 효율 높음)
-    const radialRatio = Math.min(1.15, targetRadiusM / Math.max(0.008, coilRadiusM));
-    const radialCoupling = Math.pow(Math.max(0.1, radialRatio), 1.4) * (targetRadiusM < coilRadiusM ? 1.0 : 0.65);
-
-    const activeCurrent = this.powerOn ? this.params.current : 0;
-    const bSolenoid = (MU0 * this.params.turns * activeCurrent) / Math.sqrt(coilLenM * coilLenM + 4 * coilRadiusM * coilRadiusM);
-    const bEff = bSolenoid * axialCoupling;
-    this.bFieldTesla = bEff;
-
-    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
-    const muEff = MU0 * props.muR;
-    const skinDepthM = mat.conductive
-      ? Math.sqrt((2 * Math.min(1, props.muR > 1 ? 1 : 1)) / Math.max(1e-6, omega * muEff * props.sigma))
-      : Infinity;
-    this.skinDepthMm = Number.isFinite(skinDepthM) ? skinDepthM * 1e3 : Infinity;
-
-    // 유도 와전류 발열 계산 (비전도성 유리·세라믹은 와전류 발열 0)
-    let totalJoulePowerW = 0;
-    const shellHeatW = new Float64Array(NUM_SHELLS);
-
-    const volumeM3 = Math.PI * targetRadiusM * targetRadiusM * this.targetHeightM;
-    const dr = targetRadiusM / NUM_SHELLS;
-
-    if (this.powerOn && mat.conductive && activeCurrent > 0) {
-      // 페러데이 유도 기전력 및 렌츠 반작용을 반영한 유효 체적 흡수 전력 모델
-      const skinFactor = skinDepthM < targetRadiusM
-        ? Math.min(1.0, (2 * skinDepthM) / targetRadiusM)
-        : 1.0;
-
-      // 자기장 변화율(dB/dt ~ omega * B) 기반 와전류 밀도 스케일링
-      const eddyFactor = (omega * omega * bEff * bEff * props.sigma * targetRadiusM * targetRadiusM) / 18.0;
-      const rawAbsorbedW = Math.max(0, eddyFactor * volumeM3 * axialCoupling * radialCoupling * (0.35 + 0.65 * skinFactor));
-
-      // 입력 전력은 공급 전압·전류와 코일 손실 및 시편 흡수 전력의 합으로 모델링
-      const coilOhmicLossW = 0.015 * activeCurrent * activeCurrent * (this.params.turns / 6);
-      this.inputPowerW = Math.max(rawAbsorbedW + coilOhmicLossW, this.params.voltage * activeCurrent * 0.04);
-      totalJoulePowerW = Math.min(rawAbsorbedW, this.inputPowerW * 0.88);
-      this.absorbedPowerW = totalJoulePowerW;
-
-      // 표피 효과에 따른 반경 방향 발열 가중치 (외곽 쉘일수록 발열 집중)
-      let weightSum = 0;
-      const weights = new Float64Array(NUM_SHELLS);
-      for (let i = 0; i < NUM_SHELLS; i++) {
-        const rFromSurface = Math.max(0, (NUM_SHELLS - 1 - i + 0.5) * dr);
-        const depthRatio = Number.isFinite(skinDepthM) && skinDepthM > 1e-6 ? rFromSurface / skinDepthM : 0;
-        const w = Math.exp(-Math.min(8, depthRatio * 1.45)) * (0.4 + 0.6 * ((i + 0.5) / NUM_SHELLS));
-        weights[i] = w;
-        weightSum += w;
-      }
-      for (let i = 0; i < NUM_SHELLS; i++) {
-        shellHeatW[i] = totalJoulePowerW * (weights[i] / Math.max(1e-9, weightSum));
-      }
-    } else {
-      this.absorbedPowerW = 0;
-      this.inputPowerW = this.powerOn ? this.params.voltage * activeCurrent * 0.02 : 0;
-    }
-
-    // 열전도 + 대류 + 열복사 수치 적분
-    const shellMassKg = (props.rho * volumeM3) / NUM_SHELLS;
-    const hConv = (12.0 + 18.0 * (this.params.coolingFactor - 1.0)) * Math.max(0.2, this.params.coolingFactor);
-    const ambientK = this.params.ambientTempC + 273.15;
-    const surfaceAreaM2 = 2 * Math.PI * targetRadiusM * this.targetHeightM + Math.PI * targetRadiusM * targetRadiusM;
-
-    const nextShells = new Float64Array(NUM_SHELLS);
-    let coolingLossSumW = 0;
-
-    for (let i = 0; i < NUM_SHELLS; i++) {
-      const tCurr = this.shells[i];
-      const dT = (shellHeatW[i] / Math.max(1e-6, shellMassKg * props.cp)) * dt;
-      nextShells[i] = tCurr + dT;
-    }
-
-    // 인접 쉘 간 열전도 (Fourier 열전도)
-    for (let i = 0; i < NUM_SHELLS - 1; i++) {
-      const rInterface = (i + 1) * dr;
-      const areaInterface = 2 * Math.PI * rInterface * this.targetHeightM;
-      const qCondW = props.k * areaInterface * ((nextShells[i + 1] - nextShells[i]) / Math.max(1e-5, dr));
-      const dTCond = (qCondW / Math.max(1e-6, shellMassKg * props.cp)) * dt;
-      nextShells[i] += dTCond;
-      nextShells[i + 1] -= dTCond;
-    }
-
-    // 최외곽 쉘(i = NUM_SHELLS - 1) 표면 대류 및 흑체 열복사 냉각
-    const surfIdx = NUM_SHELLS - 1;
-    const tSurfC = nextShells[surfIdx];
-    const tSurfK = tSurfC + 273.15;
-
-    const qConvW = hConv * surfaceAreaM2 * (tSurfC - this.params.ambientTempC);
-    const qRadW = props.emissivity * SIGMA_SB * surfaceAreaM2 * (Math.pow(tSurfK, 4) - Math.pow(ambientK, 4));
-    const qCoolTotalW = qConvW + qRadW;
-    coolingLossSumW = qCoolTotalW;
-
-    const dTCool = (qCoolTotalW / Math.max(1e-6, shellMassKg * props.cp)) * dt;
-    nextShells[surfIdx] = Math.max(-50, tSurfC - dTCool);
-
-    // 물리 하한(주변 온도 이하로의 자발적 과냉각 방지)
-    for (let i = 0; i < NUM_SHELLS; i++) {
-      if (nextShells[i] < this.params.ambientTempC && qCoolTotalW >= 0) {
-        nextShells[i] = Math.max(this.params.ambientTempC, nextShells[i]);
-      }
-    }
-
-    this.shells.set(nextShells);
-    this.coolingLossW = coolingLossSumW;
-    this.cumulativeEnergyJ += this.inputPowerW * dt;
-    this.heatingEfficiencyPct = this.inputPowerW > 0.1
-      ? Math.min(100, Math.max(0, (this.absorbedPowerW / this.inputPowerW) * 100))
-      : 0;
-  }
-
-  recomputeInstantaneous(dt) {
-    const mat = MATERIALS[this.params.materialId];
-    const props = getEffectiveProperties(mat, this.getStats().tAvg);
-    const coilRadiusM = this.params.coilRadiusMm * 1e-3;
-    const coilLenM = Math.max(0.012, this.params.turns * this.params.coilPitchMm * 1e-3);
-    const offsetM = Math.abs(this.params.targetPosMm) * 1e-3;
-    const axialCoupling = Math.exp(-Math.pow(offsetM / (coilLenM * 0.75 + 0.015), 2));
-    const activeCurrent = this.powerOn ? this.params.current : 0;
-
-    this.bFieldTesla = ((MU0 * this.params.turns * activeCurrent) / Math.sqrt(coilLenM * coilLenM + 4 * coilRadiusM * coilRadiusM)) * axialCoupling;
-    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
-    this.skinDepthMm = mat.conductive
-      ? (Math.sqrt(2 / Math.max(1e-6, omega * MU0 * props.muR * props.sigma)) * 1e3)
-      : Infinity;
-
-    if (!this.powerOn) {
-      this.inputPowerW = 0;
-      this.absorbedPowerW = 0;
-    }
-    this.heatingEfficiencyPct = this.inputPowerW > 0.1
-      ? Math.min(100, Math.max(0, (this.absorbedPowerW / this.inputPowerW) * 100))
-      : 0;
-  }
-}
-
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-
-export const VIS_LAYERS = [
-  { id: 'fieldLines', label: '3D 자기장 선', defaultOn: true },
-  { id: 'fieldStrength', label: '자기장 세기 분포', defaultOn: false },
-  { id: 'eddyCurrents', label: '와전류 흐름', defaultOn: true },
-  { id: 'tempDistribution', label: '금속 내부 온도 분포', defaultOn: true },
-  { id: 'heatFlow', label: '열전도 방향', defaultOn: false },
-  { id: 'crossSection', label: '단면 관찰', defaultOn: false },
-  { id: 'thermalCam', label: '열화상 카메라 모드', defaultOn: false },
-  { id: 'xrayMode', label: '투명 관찰 모드', defaultOn: false },
-  { id: 'skinEffect', label: '표피 효과 시각화', defaultOn: false },
-  { id: 'emVectors', label: '전자기장 벡터', defaultOn: false },
-  { id: 'tempProbes', label: '온도 측정 지점', defaultOn: true }
-];
-
-function createBrushedMetalTexture(baseHex = '#b87333') {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
-
-  for (let y = 0; y < 256; y++) {
-    const delta = Math.sin(y * 1.9) * 10 + (Math.random() - 0.5) * 14;
-    ctx.fillStyle = delta > 0 ? `rgba(255,255,255,${delta / 180})` : `rgba(0,0,0,${-delta / 180})`;
-    ctx.fillRect(0, y, 256, 1);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 6);
-  return tex;
-}
-
-function createProbeSprite(label) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 180;
-  canvas.height = 56;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(12, 16, 23, 0.82)';
-  ctx.fillRect(2, 2, 176, 52);
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(2, 2, 176, 52);
-  ctx.fillStyle = '#e6edf7';
-  ctx.font = '600 18px monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 90, 28);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.34, 0.105, 1);
-  return { sprite, canvas, ctx, tex };
-}
-
-export class InductionScene {
-  constructor(canvas, mirageEl) {
-    this.canvas = canvas;
-    this.mirageEl = mirageEl;
-
-    this.vis = {};
-    VIS_LAYERS.forEach((l) => {
-      this.vis[l.id] = l.defaultOn;
-    });
-
-    this.autoRotate = false;
-    this.adaptiveScale = 1.0;
-
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: true
-    });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#0c1017');
-
-    // PMREM 환경 반사 조명
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = envTex;
-    this.scene.environmentIntensity = 0.7;
-
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.01, 40);
-    this.camera.position.set(0.62, 0.42, 0.78);
-
-    this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.06;
-    this.controls.target.set(0, 0.22, 0);
-
-    // 조명 설정
-    const hemi = new THREE.HemisphereLight('#dce8ff', '#1e2636', 0.65);
-    this.scene.add(hemi);
-
-    const keyLight = new THREE.DirectionalLight('#fff4e0', 2.2);
-    keyLight.position.set(1.4, 2.4, 1.5);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.bias = -0.0005;
-    this.scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight('#60a5fa', 0.85);
-    rimLight.position.set(-1.6, 1.1, -1.2);
-    this.scene.add(rimLight);
-
-    // 후처리 Bloom (고온 발광 및 자기장 선 강조)
-    this.composer = new EffectComposer(this.renderer);
-    this.renderPass = new RenderPass(this.scene, this.camera);
-    this.composer.addPass(this.renderPass);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 500), 0.38, 0.5, 0.82);
-    this.composer.addPass(this.bloomPass);
-
-    // 실험대 베이스
-    const benchGeo = new THREE.CylinderGeometry(0.95, 1.0, 0.05, 64);
-    const benchMat = new THREE.MeshStandardMaterial({
-      color: '#1b2330',
-      metalness: 0.4,
-      roughness: 0.55
-    });
-    const bench = new THREE.Mesh(benchGeo, benchMat);
-    bench.position.set(0, -0.025, 0);
-    bench.receiveShadow = true;
-    this.scene.add(bench);
-
-    // 세라믹 받침대
-    const standMat = new THREE.MeshStandardMaterial({ color: '#2b3545', roughness: 0.5, metalness: 0.2 });
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.08, 48), standMat);
-    stand.position.set(0, 0.04, 0);
-    stand.castShadow = true;
-    stand.receiveShadow = true;
-    this.scene.add(stand);
-
-    // 구리 코일 그룹
-    this.coilGroup = new THREE.Group();
-    this.coilGroup.position.set(0, 0.24, 0);
-    this.scene.add(this.coilGroup);
-    this.coilTex = createBrushedMetalTexture('#d97742');
-    this.coilMat = new THREE.MeshStandardMaterial({
-      color: '#e07a43',
-      map: this.coilTex,
-      roughnessMap: this.coilTex,
-      metalness: 0.94,
-      roughness: 0.22
-    });
-
-    // 시편(가열 대상) 메쉬
-    this.targetTex = createBrushedMetalTexture('#8d95a0');
-    this.targetMat = new THREE.MeshStandardMaterial({
-      color: '#8d95a0',
-      map: this.targetTex,
-      roughnessMap: this.targetTex,
-      metalness: 0.88,
-      roughness: 0.3,
-      emissive: new THREE.Color('#ff5500'),
-      emissiveIntensity: 0
-    });
-    this.targetGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.06, 64, 1, false);
-    this.targetMesh = new THREE.Mesh(this.targetGeo, this.targetMat);
-    this.targetMesh.position.set(0, 0.24, 0);
-    this.targetMesh.castShadow = true;
-    this.targetMesh.receiveShadow = true;
-    this.scene.add(this.targetMesh);
-
-    // 단면 관찰용 내부 코어 & 표피 쉘
-    this.innerCoreMat = new THREE.MeshBasicMaterial({ color: '#3b82f6' });
-    this.innerCoreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.058, 48), this.innerCoreMat);
-    this.innerCoreMesh.position.copy(this.targetMesh.position);
-    this.innerCoreMesh.visible = false;
-    this.scene.add(this.innerCoreMesh);
-
-    this.skinShellMat = new THREE.MeshBasicMaterial({
-      color: '#f59e0b',
-      transparent: true,
-      opacity: 0.32,
-      wireframe: false
-    });
-    this.skinShellMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.061, 48, 1, true), this.skinShellMat);
-    this.skinShellMesh.position.copy(this.targetMesh.position);
-    this.skinShellMesh.visible = false;
-    this.scene.add(this.skinShellMesh);
-
-    // 과학적 시각화 그룹들
-    this.fieldLinesGroup = new THREE.Group();
-    this.eddyGroup = new THREE.Group();
-    this.heatFlowGroup = new THREE.Group();
-    this.emVectorsGroup = new THREE.Group();
-    this.fieldFieldMesh = this.createFieldStrengthVolume();
-
-    this.scene.add(
-      this.fieldLinesGroup,
-      this.eddyGroup,
-      this.heatFlowGroup,
-      this.emVectorsGroup,
-      this.fieldFieldMesh
-    );
-
-    this.buildVisualHelpers();
-
-    // 온도 측정 프로브 스프라이트
-    this.probeSurf = createProbeSprite('표면 25.0°C');
-    this.probeCore = createProbeSprite('중심 25.0°C');
-    this.probeSurf.sprite.position.set(0.09, 0.31, 0.04);
-    this.probeCore.sprite.position.set(-0.11, 0.17, 0.04);
-    this.scene.add(this.probeSurf.sprite, this.probeCore.sprite);
-
-    this.lastCoilKey = '';
-    this.resize();
-  }
-
-  createFieldStrengthVolume() {
-    const geo = new THREE.CylinderGeometry(0.065, 0.065, 0.14, 36, 1, true);
-    const mat = new THREE.MeshBasicMaterial({
-      color: '#22d3ee',
-      transparent: true,
-      opacity: 0.08,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(0, 0.24, 0);
-    mesh.visible = false;
-    return mesh;
-  }
-
-  buildVisualHelpers() {
-    // 3D 자기장 선 (솔레노이드 루프 6개)
-    for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
-      const pts = [];
-      for (let t = 0; t <= 48; t++) {
-        const u = (t / 48) * Math.PI * 2;
-        const r = 0.075 + 0.045 * Math.sin(u);
-        const y = 0.11 * Math.cos(u);
-        const x = Math.cos(angle) * r;
-        const z = Math.sin(angle) * r;
-        pts.push(new THREE.Vector3(x, y, z));
-      }
-      const curve = new THREE.CatmullRomCurve3(pts, true);
-      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.0018, 8, true);
-      const tubeMat = new THREE.MeshBasicMaterial({
-        color: '#38bdf8',
-        transparent: true,
-        opacity: 0.55
-      });
-      const lineMesh = new THREE.Mesh(tubeGeo, tubeMat);
-      this.fieldLinesGroup.add(lineMesh);
-    }
-
-    // 와전류 링(시편 둘레 유도 전류)
-    for (let k = -1; k <= 1; k++) {
-      const ringGeo = new THREE.TorusGeometry(0.021, 0.0014, 12, 48);
-      ringGeo.rotateX(Math.PI / 2);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: '#facc15',
-        transparent: true,
-        opacity: 0.85
-      });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.y = k * 0.015;
-      this.eddyGroup.add(ring);
-    }
-
-    // 열전도 방향 화살표 (방사 방향)
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)).normalize();
-      const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), 0.032, 0xf97316, 0.008, 0.006);
-      this.heatFlowGroup.add(arrow);
-    }
-
-    // 전자기장 벡터(B & E)
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2;
-      const pos = new THREE.Vector3(Math.cos(ang) * 0.055, 0, Math.sin(ang) * 0.055);
-      const dir = new THREE.Vector3(0, 1, 0);
-      const arrow = new THREE.ArrowHelper(dir, pos, 0.04, 0xa855f7, 0.01, 0.007);
-      this.emVectorsGroup.add(arrow);
-    }
-  }
-
-  rebuildCoilIfNeeded(params) {
-    const key = `${params.turns}-${params.coilRadiusMm}-${params.coilPitchMm}`;
-    if (key === this.lastCoilKey) return;
-    this.lastCoilKey = key;
-
-    while (this.coilGroup.children.length > 0) {
-      const child = this.coilGroup.children[0];
-      child.geometry.dispose();
-      this.coilGroup.remove(child);
-    }
-
-    const r = params.coilRadiusMm * 0.0012;
-    const pitch = params.coilPitchMm * 0.0012;
-    const turns = params.turns;
-    const totalH = turns * pitch;
-    const points = [];
-    const samples = turns * 28;
-
-    for (let i = 0; i <= samples; i++) {
-      const frac = i / samples;
-      const theta = frac * turns * Math.PI * 2;
-      const y = -totalH * 0.5 + frac * totalH;
-      points.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
-    }
-
-    const curve = new THREE.CatmullRomCurve3(points);
-    const tubeGeo = new THREE.TubeGeometry(curve, Math.max(64, turns * 32), 0.0055, 20, false);
-    const coilMesh = new THREE.Mesh(tubeGeo, this.coilMat);
-    coilMesh.castShadow = true;
-    coilMesh.receiveShadow = true;
-    this.coilGroup.add(coilMesh);
-  }
-
-  setTheme(theme) {
-    const isLight = theme === 'light';
-    this.scene.background = new THREE.Color(isLight ? '#dce4ee' : '#0c1017');
-    this.renderer.toneMappingExposure = isLight ? 1.0 : 1.05;
-  }
-
-  setAdaptiveQuality(fps) {
-    if (fps < 28 && this.adaptiveScale > 0.65) {
-      this.adaptiveScale = Math.max(0.65, this.adaptiveScale - 0.1);
-      this.bloomPass.enabled = false;
-      this.resize();
-    } else if (fps >= 52 && this.adaptiveScale < 1.0) {
-      this.adaptiveScale = Math.min(1.0, this.adaptiveScale + 0.05);
-      this.bloomPass.enabled = true;
-      this.resize();
-    }
-  }
-
-  update(engine, stats) {
-    const p = engine.params;
-    this.rebuildCoilIfNeeded(p);
-
-    // 시편 기하 및 위치 갱신
-    const radiusScene = (p.targetDiamMm * 0.5) * 0.0012;
-    const yBase = 0.24 + p.targetPosMm * 0.0012;
-    this.targetMesh.scale.set(radiusScene / 0.018, 1, radiusScene / 0.018);
-    this.targetMesh.position.y = yBase;
-
-    // 온도 기반 흑체 발광 색상 및 세기 (약 450°C 이상부터 가시 발광 증가)
-    const heatNorm = Math.max(0, Math.min(1, (stats.tMax - 350) / 850));
-    if (this.vis.thermalCam) {
-      const tNorm = Math.max(0, Math.min(1, (stats.tAvg - 20) / 900));
-      this.targetMat.color.setHSL((1 - tNorm) * 0.66, 0.95, 0.52);
-      this.targetMat.emissive.setHSL((1 - tNorm) * 0.66, 0.95, 0.25);
-      this.targetMat.emissiveIntensity = 0.45;
-    } else {
-      this.targetMat.color.set(stats.material.baseColor);
-      this.targetMat.metalness = stats.material.conductive ? stats.material.metalness : 0.05;
-      this.targetMat.roughness = stats.material.roughness;
-      this.targetMat.emissive.setRGB(1.0, 0.28 + 0.42 * heatNorm, 0.05 * heatNorm);
-      this.targetMat.emissiveIntensity = heatNorm * heatNorm * 2.2;
-    }
-
-    // 투명 관찰 모드 & 단면 관찰
-    this.targetMat.transparent = Boolean(this.vis.xrayMode || this.vis.crossSection);
-    this.targetMat.opacity = this.vis.xrayMode ? 0.34 : this.vis.crossSection ? 0.45 : 1.0;
-
-    this.innerCoreMesh.visible = Boolean(this.vis.crossSection || this.vis.tempDistribution);
-    this.innerCoreMesh.position.y = yBase;
-    this.innerCoreMesh.scale.set(radiusScene / 0.018, 1, radiusScene / 0.018);
-    const coreNorm = Math.max(0, Math.min(1, (stats.tMin - 20) / 900));
-    this.innerCoreMat.color.setHSL(0.62 - coreNorm * 0.62, 0.9, 0.5);
-
-    // 표피 효과 시각화
-    this.skinShellMesh.visible = Boolean(this.vis.skinEffect && Number.isFinite(stats.skinDepthMm));
-    if (this.skinShellMesh.visible) {
-      const skinThickScene = Math.min(radiusScene * 0.85, Math.max(0.0012, stats.skinDepthMm * 0.0012));
-      this.skinShellMesh.position.y = yBase;
-      this.skinShellMesh.scale.set(radiusScene / 0.018, 1, radiusScene / 0.018);
-      this.skinShellMat.opacity = Math.min(0.65, 0.18 + (skinThickScene / radiusScene) * 0.5);
-    }
-
-    // 3D 자기장 선 및 세기
-    const fieldActive = stats.powerOn && stats.bFieldMt > 0.05;
-    this.fieldLinesGroup.visible = Boolean(this.vis.fieldLines);
-    const polarSign = Math.cos(stats.phase) >= 0 ? 1 : -1;
-    this.fieldLinesGroup.scale.set(1, polarSign * (0.92 + 0.08 * Math.abs(Math.cos(stats.phase))), 1);
-    this.fieldLinesGroup.children.forEach((mesh) => {
-      mesh.material.opacity = fieldActive ? Math.min(0.85, 0.25 + stats.bFieldMt / 60) : 0.12;
-    });
-
-    this.fieldFieldMesh.visible = Boolean(this.vis.fieldStrength);
-    this.fieldFieldMesh.material.opacity = fieldActive ? Math.min(0.32, 0.05 + stats.bFieldMt / 120) : 0.03;
-
-    // 와전류 흐름 (렌츠 법칙 반영: 코일 자속 변화 반대 방향)
-    this.eddyGroup.visible = Boolean(this.vis.eddyCurrents && stats.material.conductive);
-    this.eddyGroup.position.y = yBase;
-    const eddyDir = -Math.sin(stats.phase) >= 0 ? 1 : -1;
-    const eddySpeed = fieldActive ? Math.min(12, 1.5 + p.frequencyKHz * 0.04) * eddyDir : 0;
-    this.eddyGroup.children.forEach((ring, idx) => {
-      ring.rotation.y += eddySpeed * 0.04 * (idx % 2 === 0 ? 1 : -1);
-      ring.material.opacity = fieldActive ? 0.85 : 0.15;
-    });
-
-    // 열전도 방향 화살표 (내부-외곽 온도 차이에 따라 방향/스케일 갱신)
-    this.heatFlowGroup.visible = Boolean(this.vis.heatFlow);
-    this.heatFlowGroup.position.y = yBase;
-    const grad = stats.tMax - stats.tMin;
-    this.heatFlowGroup.children.forEach((arrow) => {
-      const outward = stats.shells[stats.shells.length - 1] >= stats.shells[0];
-      const len = Math.max(0.015, Math.min(0.05, 0.018 + Math.abs(grad) * 0.0002));
-      arrow.setLength(len, 0.008, 0.006);
-      arrow.rotation.y = outward ? 0 : Math.PI;
-    });
-
-    // 전자기장 벡터
-    this.emVectorsGroup.visible = Boolean(this.vis.emVectors);
-    this.emVectorsGroup.position.y = yBase;
-    this.emVectorsGroup.children.forEach((arrow) => {
-      arrow.visible = fieldActive;
-      arrow.rotation.z = polarSign > 0 ? 0 : Math.PI;
-    });
-
-    // 온도 측정 프로브 업데이트
-    this.probeSurf.sprite.visible = Boolean(this.vis.tempProbes);
-    this.probeCore.sprite.visible = Boolean(this.vis.tempProbes);
-    if (this.vis.tempProbes) {
-      this.updateProbeText(this.probeSurf, `표면 ${stats.tMax.toFixed(1)}°C`);
-      this.updateProbeText(this.probeCore, `중심 ${stats.tMin.toFixed(1)}°C`);
-    }
-
-    // 고온 아지랑이 효과 (300°C 이상에서 점진적 발현)
-    if (this.mirageEl) {
-      const mirageStrength = Math.max(0, Math.min(1, (stats.tMax - 300) / 700));
-      this.mirageEl.style.opacity = (mirageStrength * 0.75).toFixed(2);
-      this.mirageEl.style.backdropFilter = mirageStrength > 0.05
-        ? `blur(${(mirageStrength * 2.2).toFixed(1)}px)`
-        : 'blur(0px)';
-    }
-
-    this.controls.autoRotate = this.autoRotate;
-    this.controls.update();
-    this.composer.render();
-  }
-
-  updateProbeText(probe, text) {
-    const { ctx, tex } = probe;
-    ctx.clearRect(0, 0, 180, 56);
-    ctx.fillStyle = 'rgba(12, 16, 23, 0.85)';
-    ctx.fillRect(2, 2, 176, 52);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(2, 2, 176, 52);
-    ctx.fillStyle = '#e6edf7';
-    ctx.font = '600 18px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 90, 28);
-    tex.needsUpdate = true;
-  }
-
-  resize() {
-    const rect = this.canvas.parentElement.getBoundingClientRect();
-    const w = Math.max(200, Math.floor(rect.width));
-    const h = Math.max(160, Math.floor(rect.height - (document.getElementById('analytics-drawer')?.offsetHeight || 0)));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.adaptiveScale;
-
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(w, h, false);
-    this.composer.setSize(w, h);
-    this.bloomPass.setSize(w, h);
-  }
-
-  captureScreenshotDataUrl() {
-    this.composer.render();
-    return this.renderer.domElement.toDataURL('image/png');
-  }
-
-  dispose() {
-    this.renderer.dispose();
-  }
-}
-
-
-const PRESETS = {
-  steel_curie: {
-    materialId: 'carbon_steel',
-    voltage: 180,
-    current: 360,
-    frequencyKHz: 35,
-    turns: 7,
-    coilRadiusMm: 42,
-    coilPitchMm: 13,
-    targetDiamMm: 34,
-    targetPosMm: 0,
-    ambientTempC: 25,
-    coolingFactor: 1.0,
-    timeScale: 2.0
-  },
-  copper_hf: {
-    materialId: 'copper',
-    voltage: 240,
-    current: 480,
-    frequencyKHz: 120,
-    turns: 6,
-    coilRadiusMm: 44,
-    coilPitchMm: 14,
-    targetDiamMm: 36,
-    targetPosMm: 0,
-    ambientTempC: 25,
-    coolingFactor: 1.0,
-    timeScale: 2.0
-  },
-  graphite_crucible: {
-    materialId: 'graphite',
-    voltage: 200,
-    current: 400,
-    frequencyKHz: 60,
-    turns: 8,
-    coilRadiusMm: 48,
-    coilPitchMm: 15,
-    targetDiamMm: 38,
-    targetPosMm: 0,
-    ambientTempC: 25,
-    coolingFactor: 0.8,
-    timeScale: 2.0
-  },
-  ceramic_insulator: {
-    materialId: 'ceramic',
-    voltage: 160,
-    current: 320,
-    frequencyKHz: 80,
-    turns: 6,
-    coilRadiusMm: 45,
-    coilPitchMm: 14,
-    targetDiamMm: 36,
-    targetPosMm: 0,
-    ambientTempC: 25,
-    coolingFactor: 1.0,
-    timeScale: 2.0
-  }
-};
-
-export class LabUI {
-  constructor(engine, sceneController) {
-    this.engine = engine;
-    this.scene = sceneController;
-    this.history = [];
-    this.comparedRuns = [];
-    this.lastSampleTime = -1;
-
-    this.bindControls();
-    this.bindTabs();
-    this.syncControlsFromEngine();
-  }
-
-  bindControls() {
-    const matSelect = document.getElementById('sel-material');
-    Object.values(MATERIALS).forEach((m) => {
-      const opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.name;
-      matSelect.appendChild(opt);
-    });
-
-    const sliderDefs = [
-      { id: 'inp-voltage', key: 'voltage', outId: 'val-voltage', fmt: (v) => `${v} V` },
-      { id: 'inp-current', key: 'current', outId: 'val-current', fmt: (v) => `${v} A` },
-      { id: 'inp-freq', key: 'frequencyKHz', outId: 'val-freq', fmt: (v) => `${v} kHz` },
-      { id: 'inp-turns', key: 'turns', outId: 'val-turns', fmt: (v) => `${v} 회` },
-      { id: 'inp-radius', key: 'coilRadiusMm', outId: 'val-radius', fmt: (v) => `${v} mm` },
-      { id: 'inp-pitch', key: 'coilPitchMm', outId: 'val-pitch', fmt: (v) => `${v} mm` },
-      { id: 'inp-size', key: 'targetDiamMm', outId: 'val-size', fmt: (v) => `${v} mm` },
-      { id: 'inp-pos', key: 'targetPosMm', outId: 'val-pos', fmt: (v) => `${v} mm` },
-      { id: 'inp-ambient', key: 'ambientTempC', outId: 'val-ambient', fmt: (v) => `${v} °C` },
-      { id: 'inp-cooling', key: 'coolingFactor', outId: 'val-cooling', fmt: (v) => `${Number(v).toFixed(1)}x` },
-      { id: 'inp-speed', key: 'timeScale', outId: 'val-speed', fmt: (v) => `${Number(v).toFixed(1)}x` }
-    ];
-
-    this.sliderDefs = sliderDefs;
-
-    matSelect.addEventListener('change', (e) => {
-      this.engine.setParam('materialId', e.target.value);
-    });
-
-    sliderDefs.forEach(({ id, key }) => {
-      const el = document.getElementById(id);
-      el.addEventListener('input', (e) => {
-        this.engine.setParam(key, e.target.value);
-        this.syncControlsFromEngine();
-      });
-    });
-
-    // 시각화 토글 칩
-    const visContainer = document.getElementById('vis-toggles');
-    VIS_LAYERS.forEach((layer) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `vis-chip ${layer.defaultOn ? 'active' : ''}`;
-      btn.textContent = layer.label;
-      btn.addEventListener('click', () => {
-        this.scene.vis[layer.id] = !this.scene.vis[layer.id];
-        btn.classList.toggle('active', this.scene.vis[layer.id]);
-      });
-      visContainer.appendChild(btn);
-    });
-
-    // 실험 제어 버튼
-    document.getElementById('btn-start').addEventListener('click', () => {
-      this.engine.startExperiment();
-      this.updateTransportButtons();
-    });
-
-    document.getElementById('btn-pause').addEventListener('click', () => {
-      this.engine.togglePause();
-      this.updateTransportButtons();
-    });
-
-    document.getElementById('btn-poweroff').addEventListener('click', () => {
-      this.engine.cutPower();
-      this.updateTransportButtons();
-    });
-
-    document.getElementById('btn-reset').addEventListener('click', () => {
-      this.engine.reset(this.engine.params.ambientTempC);
-      this.history = [];
-      this.lastSampleTime = -1;
-      this.updateTransportButtons();
-    });
-
-    document.getElementById('btn-autorotate').addEventListener('click', (e) => {
-      this.scene.autoRotate = !this.scene.autoRotate;
-      e.currentTarget.classList.toggle('active', this.scene.autoRotate);
-    });
-
-    document.getElementById('btn-screenshot').addEventListener('click', () => {
-      const url = this.scene.captureScreenshotDataUrl();
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `induction-lab-${Date.now()}.png`;
-      a.click();
-    });
-
-    document.getElementById('btn-csv').addEventListener('click', () => {
-      this.exportCSV();
-    });
-
-    // 초보자 / 전문가 모드 및 테마
-    document.getElementById('btn-mode').addEventListener('click', (e) => {
-      const cur = document.documentElement.getAttribute('data-mode');
-      const next = cur === 'beginner' ? 'expert' : 'beginner';
-      document.documentElement.setAttribute('data-mode', next);
-      e.currentTarget.textContent = next === 'beginner' ? '초보자 모드' : '전문가 모드';
-    });
-
-    document.getElementById('btn-theme').addEventListener('click', (e) => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      const next = cur === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      this.scene.setTheme(next);
-      e.currentTarget.textContent = next === 'dark' ? '라이트 모드' : '다크 모드';
-    });
-
-    // 모바일 제어판 토글
-    document.getElementById('btn-panel').addEventListener('click', () => {
-      document.getElementById('control-panel').classList.toggle('open');
-    });
-
-    // 프리셋 및 저장/불러오기
-    document.querySelectorAll('.preset-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.preset;
-        const preset = PRESETS[key];
-        if (!preset) return;
-        this.engine.reset(preset.ambientTempC);
-        this.history = [];
-        this.lastSampleTime = -1;
-        Object.entries(preset).forEach(([k, v]) => {
-          this.engine.params[k] = v;
-        });
-        this.engine.recomputeInstantaneous(0.016);
-        this.syncControlsFromEngine();
-        this.engine.startExperiment();
-        this.updateTransportButtons();
-      });
-    });
-
-    document.getElementById('btn-save-state').addEventListener('click', () => {
-      localStorage.setItem('induction_lab_saved_state', JSON.stringify(this.engine.params));
-      alert('현재 실험 조건이 브라우저 저장소에 저장되었습니다.');
-    });
-
-    document.getElementById('btn-load-state').addEventListener('click', () => {
-      const raw = localStorage.getItem('induction_lab_saved_state');
-      if (!raw) {
-        alert('저장된 실험 조건이 없습니다.');
-        return;
-      }
-      const parsed = JSON.parse(raw);
-      Object.entries(parsed).forEach(([k, v]) => {
-        if (k in this.engine.params) this.engine.params[k] = v;
-      });
-      this.engine.recomputeInstantaneous(0.016);
-      this.syncControlsFromEngine();
-    });
-
-    // 비교 기록
-    document.getElementById('btn-record-run').addEventListener('click', () => {
-      const stats = this.engine.getStats();
-      this.comparedRuns.push({
-        materialName: stats.material.name,
-        tMax: stats.tMax,
-        tAvg: stats.tAvg,
-        absorbedPowerW: stats.absorbedPowerW,
-        skinDepthMm: stats.skinDepthMm,
-        curieTempC: stats.material.curieTempC
-      });
-      this.renderCompareTable();
-    });
-
-    document.getElementById('btn-clear-runs').addEventListener('click', () => {
-      this.comparedRuns = [];
-      this.renderCompareTable();
-    });
-  }
-
-  bindTabs() {
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
-        this.scene.resize();
-      });
-    });
-  }
-
-  updateTransportButtons() {
-    const pauseBtn = document.getElementById('btn-pause');
-    pauseBtn.textContent = this.engine.paused ? '재개' : '일시정지';
-    pauseBtn.classList.toggle('active', this.engine.paused);
-  }
-
-  syncControlsFromEngine() {
-    const p = this.engine.params;
-    document.getElementById('sel-material').value = p.materialId;
-    this.sliderDefs.forEach(({ id, key, outId, fmt }) => {
-      const inputEl = document.getElementById(id);
-      const outEl = document.getElementById(outId);
-      inputEl.value = p[key];
-      outEl.textContent = fmt(p[key]);
-    });
-  }
-
-  renderCompareTable() {
-    const tbody = document.querySelector('#compare-table tbody');
-    tbody.innerHTML = '';
-    this.comparedRuns.forEach((r) => {
-      const tr = document.createElement('tr');
-      const skinStr = Number.isFinite(r.skinDepthMm) ? `${r.skinDepthMm.toFixed(2)} mm` : '절연체';
-      const curieStr = r.curieTempC !== null ? `${r.curieTempC} °C` : '해당 없음';
-      tr.innerHTML = `
-        <td>${r.materialName}</td>
-        <td>${r.tMax.toFixed(1)} °C</td>
-        <td>${r.tAvg.toFixed(1)} °C</td>
-        <td>${r.absorbedPowerW.toFixed(1)} W</td>
-        <td>${skinStr}</td>
-        <td>${curieStr}</td>
-      `;
-      tbody.appendChild(tr);
-    });
-  }
-
-  recordHistorySample(stats) {
-    if (stats.simTime === 0 && this.history.length === 0) {
-      this.history.push({ ...stats });
-      this.lastSampleTime = 0;
-      return;
-    }
-    if (stats.simTime - this.lastSampleTime >= 0.15) {
-      this.history.push({ ...stats });
-      this.lastSampleTime = stats.simTime;
-      if (this.history.length > 360) {
-        this.history.shift();
-      }
-    }
-  }
-
-  updateTelemetry(stats, fps, frameTimeMs) {
-    document.getElementById('hud-tmax').textContent = `${stats.tMax.toFixed(1)} °C`;
-    document.getElementById('hud-tavg').textContent = `${stats.tAvg.toFixed(1)} °C`;
-    document.getElementById('hud-pabs').textContent = `${stats.absorbedPowerW.toFixed(1)} W`;
-    document.getElementById('hud-eff').textContent = `${stats.heatingEfficiencyPct.toFixed(1)} %`;
-    document.getElementById('hud-fps').textContent = `${fps.toFixed(0)} FPS (${frameTimeMs.toFixed(1)}ms)`;
-
-    this.recordHistorySample(stats);
-    this.drawChart();
-  }
-
-  drawChart() {
-    const canvas = document.getElementById('chart-canvas');
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
-      canvas.width = Math.floor(rect.width * dpr);
-      canvas.height = Math.floor(rect.height * dpr);
-    }
-
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    const metric = document.getElementById('chart-metric').value;
-    const legendEl = document.getElementById('chart-legend');
-
-    if (this.history.length < 2) {
-      legendEl.textContent = '실험 시작 후 시계열 데이터가 기록됩니다.';
-      return;
-    }
-
-    let seriesList = [];
-    if (metric === 'temp') {
-      legendEl.textContent = '빨강: 최고온도(°C) | 주황: 평균온도(°C) | 파랑: 최저온도(°C)';
-      seriesList = [
-        { key: 'tMax', color: '#ef4444' },
-        { key: 'tAvg', color: '#f59e0b' },
-        { key: 'tMin', color: '#38bdf8' }
-      ];
-    } else if (metric === 'power') {
-      legendEl.textContent = '보라: 입력전력(W) | 초록: 흡수전력(W) | 하늘: 냉각손실(W)';
-      seriesList = [
-        { key: 'inputPowerW', color: '#a855f7' },
-        { key: 'absorbedPowerW', color: '#22c55e' },
-        { key: 'coolingLossW', color: '#38bdf8' }
-      ];
-    } else if (metric === 'energy') {
-      legendEl.textContent = '주황: 누적 소비 에너지 (J)';
-      seriesList = [{ key: 'cumulativeEnergyJ', color: '#f97316' }];
-    } else if (metric === 'efficiency') {
-      legendEl.textContent = '초록: 가열 효율 (%)';
-      seriesList = [{ key: 'heatingEfficiencyPct', color: '#22c55e' }];
-    } else if (metric === 'bfield') {
-      legendEl.textContent = '시안: 자기장 세기 (mT)';
-      seriesList = [{ key: 'bFieldMt', color: '#22d3ee' }];
-    } else {
-      legendEl.textContent = '노랑: 가열/냉각 속도 (°C/s)';
-      seriesList = [{ key: 'heatingRateCs', color: '#eab308' }];
-    }
-
-    let minVal = Infinity;
-    let maxVal = -Infinity;
-    seriesList.forEach((s) => {
-      this.history.forEach((pt) => {
-        const v = pt[s.key];
-        if (Number.isFinite(v)) {
-          if (v < minVal) minVal = v;
-          if (v > maxVal) maxVal = v;
+      init() {
+        if (this.initialized) {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return;
         }
-      });
-    });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
 
-    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return;
-    if (Math.abs(maxVal - minVal) < 1e-6) {
-      maxVal += 1;
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.volume;
+        this.masterGain.connect(this.ctx.destination);
+
+        // Low Sci-Fi Facility Hum Ambience
+        this.ambienceGain = this.ctx.createGain();
+        this.ambienceGain.gain.value = 0.08;
+        this.ambienceGain.connect(this.masterGain);
+
+        const osc1 = this.ctx.createOscillator();
+        osc1.type = 'sine';
+        osc1.frequency.value = 54;
+        const osc2 = this.ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.value = 108.5;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 180;
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.value = 0.35;
+
+        osc1.connect(filter);
+        osc2.connect(subGain);
+        subGain.connect(filter);
+        filter.connect(this.ambienceGain);
+
+        osc1.start();
+        osc2.start();
+        this.initialized = true;
+      }
+
+      setVolume(v) {
+        this.volume = Math.max(0, Math.min(1, v));
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
+        }
+      }
+
+      playTone(freq, endFreq, duration, type = 'sine', gainPeak = 0.18) {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playStep(sprinting = false) {
+        this.playTone(sprinting ? 135 : 105, 52, 0.07, 'triangle', sprinting ? 0.14 : 0.09);
+      }
+
+      playJump() {
+        this.playTone(170, 360, 0.16, 'sine', 0.16);
+      }
+
+      playGrab(grab = true) {
+        this.playTone(grab ? 280 : 420, grab ? 480 : 220, 0.11, 'sine', 0.14);
+      }
+
+      playThrow() {
+        this.playTone(520, 140, 0.18, 'sawtooth', 0.12);
+      }
+
+      playImpact(intensity = 1) {
+        const clamped = Math.min(1.5, Math.max(0.1, intensity));
+        const baseFreq = 95 + clamped * 45;
+        this.playTone(baseFreq, 38, 0.09 + clamped * 0.05, 'triangle', Math.min(0.25, 0.06 * clamped));
+      }
+
+      playGravityShift(upward = false) {
+        this.playTone(upward ? 150 : 520, upward ? 560 : 140, 0.42, 'sawtooth', 0.15);
+      }
+
+      playDoor(open = true) {
+        this.playTone(open ? 220 : 340, open ? 440 : 180, 0.28, 'sine', 0.16);
+      }
+
+      playStageClear() {
+        if (!this.initialized || !this.ctx) return;
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, n * 1.01, 0.25, 'triangle', 0.16), idx * 95);
+        });
+      }
     }
 
-    const padL = 10 * dpr;
-    const padR = 10 * dpr;
-    const padT = 10 * dpr;
-    const padB = 14 * dpr;
-    const plotW = Math.max(10, w - padL - padR);
-    const plotH = Math.max(10, h - padT - padB);
+    /* =========================================================================
+       2. PROCEDURAL PBR TEXTURES
+       ========================================================================= */
+    function createFacilityTextures() {
+      // Floor Grid + Brushed Metal Texture
+      const floorCanvas = document.createElement('canvas');
+      floorCanvas.width = 512;
+      floorCanvas.height = 512;
+      const fctx = floorCanvas.getContext('2d');
+      fctx.fillStyle = '#182232';
+      fctx.fillRect(0, 0, 512, 512);
 
-    seriesList.forEach((s) => {
-      ctx.beginPath();
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 2 * dpr;
-      this.history.forEach((pt, idx) => {
-        const x = padL + (idx / (this.history.length - 1)) * plotW;
-        const norm = (pt[s.key] - minVal) / (maxVal - minVal);
-        const y = padT + (1 - Math.max(0, Math.min(1, norm))) * plotH;
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    });
-  }
+      // Subtle metallic noise lines
+      for (let i = 0; i < 600; i++) {
+        const y = Math.random() * 512;
+        fctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.03)';
+        fctx.fillRect(0, y, 512, 1);
+      }
 
-  exportCSV() {
-    if (this.history.length === 0) {
-      alert('내보낼 측정 데이터가 없습니다.');
-      return;
+      // Panel seams & accent trim
+      fctx.strokeStyle = '#0c121c';
+      fctx.lineWidth = 4;
+      fctx.strokeRect(2, 2, 508, 508);
+      fctx.beginPath();
+      fctx.moveTo(256, 0);
+      fctx.lineTo(256, 512);
+      fctx.moveTo(0, 256);
+      fctx.lineTo(512, 256);
+      fctx.stroke();
+
+      // Corner bolts & subtle cyan hazard ticks
+      fctx.fillStyle = 'rgba(75, 225, 255, 0.22)';
+      fctx.fillRect(16, 16, 14, 4);
+      fctx.fillRect(272, 272, 14, 4);
+
+      const floorMap = new THREE.CanvasTexture(floorCanvas);
+      floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping;
+      floorMap.colorSpace = THREE.SRGBColorSpace;
+      floorMap.anisotropy = 8;
+
+      // Roughness map for floor
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = 256;
+      roughCanvas.height = 256;
+      const rctx = roughCanvas.getContext('2d');
+      rctx.fillStyle = '#787878';
+      rctx.fillRect(0, 0, 256, 256);
+      rctx.strokeStyle = '#d8d8d8';
+      rctx.lineWidth = 3;
+      rctx.strokeRect(1, 1, 254, 254);
+      const floorRough = new THREE.CanvasTexture(roughCanvas);
+      floorRough.wrapS = floorRough.wrapT = THREE.RepeatWrapping;
+
+      // Crate / Cube Texture
+      const crateCanvas = document.createElement('canvas');
+      crateCanvas.width = 256;
+      crateCanvas.height = 256;
+      const cctx = crateCanvas.getContext('2d');
+      cctx.fillStyle = '#2d3b52';
+      cctx.fillRect(0, 0, 256, 256);
+      cctx.strokeStyle = '#577399';
+      cctx.lineWidth = 10;
+      cctx.strokeRect(12, 12, 232, 232);
+      cctx.strokeStyle = 'rgba(75, 225, 255, 0.45)';
+      cctx.lineWidth = 3;
+      cctx.strokeRect(42, 42, 172, 172);
+      const crateMap = new THREE.CanvasTexture(crateCanvas);
+      crateMap.colorSpace = THREE.SRGBColorSpace;
+
+      return { floorMap, floorRough, crateMap };
     }
-    const headers = [
-      'time_s',
-      'max_temp_C',
-      'avg_temp_C',
-      'min_temp_C',
-      'input_power_W',
-      'absorbed_power_W',
-      'cooling_loss_W',
-      'cumulative_energy_J',
-      'efficiency_pct',
-      'b_field_mT',
-      'heating_rate_Cs'
+
+    /* =========================================================================
+       3. STAGES DEFINITION (5 Distinct Physics Puzzle Stages)
+       ========================================================================= */
+    const STAGES = [
+      {
+        id: 1,
+        name: 'STAGE 01 — KINETIC LOCK',
+        objective: '합금 큐브와 텅스텐 큐브를 압력판 위에 올려 보안문을 여세요.',
+        spawn: [0, 2.2, 14],
+        yaw: 0,
+        gravity: { x: 0, y: -9.81, z: 0 },
+        bounds: { minX: -12, maxX: 12, minY: -6, maxY: 14, minZ: -18, maxZ: 18 },
+        exitPos: [0, 0, -15.2],
+        plates: [
+          { id: 'p1', pos: [-3.5, 0.08, -3], radius: 1.8, requiredMass: 2.2, label: 'PLATE A (2.2kg+)' },
+          { id: 'p2', pos: [3.5, 0.08, -3], radius: 1.8, requiredMass: 6.0, label: 'PLATE B (6.0kg+)' }
+        ],
+        door: { pos: [0, 2.2, -11.5], width: 5.2, height: 4.4, thickness: 0.6 },
+        platforms: [],
+        gravitySwitches: [],
+        blocks: [
+          { size: [1.3, 1.3, 1.3], pos: [-4.5, 1.0, 5], type: 'alloy', mass: 3.0 },
+          { size: [1.2, 1.2, 1.2], pos: [-2.0, 1.0, 6.5], type: 'alloy', mass: 2.5 },
+          { size: [1.4, 1.4, 1.4], pos: [3.8, 1.0, 5], type: 'tungsten', mass: 8.5 },
+          { size: [1.2, 1.2, 1.2], pos: [0.5, 1.0, 3], type: 'elastic', mass: 2.0 }
+        ]
+      },
+      {
+        id: 2,
+        name: 'STAGE 02 — VERTICAL INVERSION',
+        objective: '중력 반전 단말(E)을 작동시켜 천장 궤도의 압력판에 큐브를 띄워 올리세요.',
+        spawn: [0, 2.2, 13],
+        yaw: 0,
+        gravity: { x: 0, y: -9.81, z: 0 },
+        bounds: { minX: -11, maxX: 11, minY: -4, maxY: 13.5, minZ: -17, maxZ: 17 },
+        exitPos: [0, 0, -14.5],
+        // Ceiling plate at y = 11.35 facing downward
+        plates: [
+          { id: 'ceil1', pos: [0, 11.42, -3.5], radius: 2.1, requiredMass: 2.5, label: 'CEILING SENSOR', inverted: true }
+        ],
+        door: { pos: [0, 2.2, -11.0], width: 5.0, height: 4.4, thickness: 0.6 },
+        platforms: [],
+        gravitySwitches: [
+          {
+            pos: [5.5, 1.2, 4.0],
+            label: '중력 반전 (UP/DOWN)',
+            mode: 'toggleUp',
+            scale: 1.0
+          }
+        ],
+        blocks: [
+          { size: [1.4, 1.4, 1.4], pos: [0, 1.1, -3.5], type: 'alloy', mass: 3.5 },
+          { size: [1.3, 1.3, 1.3], pos: [-3.5, 1.1, 2.0], type: 'tungsten', mass: 7.0 }
+        ]
+      },
+      {
+        id: 3,
+        name: 'STAGE 03 — ELASTIC & MOVING DECK',
+        objective: '탄성 블록을 던지거나 발판에 실어 상부 압력판을 누르고 이동 발판으로 건너가세요.',
+        spawn: [0, 2.2, 15],
+        yaw: 0,
+        gravity: { x: 0, y: -9.81, z: 0 },
+        bounds: { minX: -12, maxX: 12, minY: -5, maxY: 16, minZ: -18, maxZ: 18 },
+        exitPos: [0, 4.2, -14.8],
+        plates: [
+          { id: 'high1', pos: [-4.5, 4.35, -4.0], radius: 1.9, requiredMass: 2.0, label: 'UPPER DECK PLATE' }
+        ],
+        door: { pos: [0, 6.4, -11.5], width: 5.0, height: 4.4, thickness: 0.6 },
+        platforms: [
+          {
+            size: [4.2, 0.5, 4.2],
+            start: [0, 0.4, 3.0],
+            end: [0, 4.0, -4.0],
+            speed: 1.25
+          }
+        ],
+        gravitySwitches: [],
+        blocks: [
+          { size: [1.3, 1.3, 1.3], pos: [0, 1.2, 3.0], type: 'elastic', mass: 2.4 },
+          { size: [1.3, 1.3, 1.3], pos: [-4.5, 5.2, -4.0], type: 'alloy', mass: 3.0 },
+          { size: [1.3, 1.3, 1.3], pos: [4.2, 1.0, 2.0], type: 'highFriction', mass: 4.5 }
+        ]
+      },
+      {
+        id: 4,
+        name: 'STAGE 04 — LOW-G QUOTA',
+        objective: '저중력(0.35g) 단말을 켜고 부유하는 블록 두 개를 양쪽 압력판에 안정시키세요.',
+        spawn: [0, 2.2, 14],
+        yaw: 0,
+        gravity: { x: 0, y: -9.81, z: 0 },
+        bounds: { minX: -12, maxX: 12, minY: -5, maxY: 15, minZ: -18, maxZ: 18 },
+        exitPos: [0, 0, -15.0],
+        plates: [
+          { id: 'lg1', pos: [-4.0, 0.08, -2.5], radius: 2.0, requiredMass: 2.0, label: 'LOW-G PAD A' },
+          { id: 'lg2', pos: [4.0, 0.08, -2.5], radius: 2.0, requiredMass: 2.0, label: 'LOW-G PAD B' }
+        ],
+        door: { pos: [0, 2.2, -11.2], width: 5.2, height: 4.4, thickness: 0.6 },
+        platforms: [],
+        gravitySwitches: [
+          {
+            pos: [0, 1.2, 6.5],
+            label: '저중력 0.35g 전환',
+            mode: 'toggleLowG',
+            scale: 0.35
+          }
+        ],
+        blocks: [
+          { size: [1.3, 1.3, 1.3], pos: [-4.0, 1.2, 2.0], type: 'alloy', mass: 2.8 },
+          { size: [1.3, 1.3, 1.3], pos: [4.0, 1.2, 2.0], type: 'alloy', mass: 2.8 },
+          { size: [1.2, 1.2, 1.2], pos: [0, 1.2, 1.0], type: 'elastic', mass: 2.0 }
+        ]
+      },
+      {
+        id: 5,
+        name: 'STAGE 05 — VECTOR CORE ESCAPE',
+        objective: '상향 중력과 표준 중력을 전환하며 상단 압력판에 블록을 올리고 탈출 게이트로 진입하세요.',
+        spawn: [0, 2.2, 14.5],
+        yaw: 0,
+        gravity: { x: 0, y: -9.81, z: 0 },
+        bounds: { minX: -12, maxX: 12, minY: -5, maxY: 15, minZ: -18, maxZ: 18 },
+        exitPos: [0, 0, -15.2],
+        plates: [
+          { id: 'fin1', pos: [0, 0.08, -2.0], radius: 2.0, requiredMass: 3.0, label: 'CORE STABILIZER' }
+        ],
+        door: { pos: [0, 2.2, -11.5], width: 5.4, height: 4.4, thickness: 0.6 },
+        platforms: [
+          {
+            size: [3.8, 0.5, 3.8],
+            start: [-5.5, 0.5, -2.0],
+            end: [-5.5, 5.5, -2.0],
+            speed: 1.4
+          }
+        ],
+        gravitySwitches: [
+          {
+            pos: [5.5, 1.2, 4.5],
+            label: '코어 중력 반전',
+            mode: 'toggleUp',
+            scale: 1.0
+          },
+          {
+            pos: [5.5, 1.2, 0.5],
+            label: '저중력 0.45g',
+            mode: 'toggleLowG',
+            scale: 0.45
+          }
+        ],
+        blocks: [
+          { size: [1.4, 1.4, 1.4], pos: [0, 1.2, 3.5], type: 'tungsten', mass: 6.5 },
+          { size: [1.3, 1.3, 1.3], pos: [-5.5, 1.3, -2.0], type: 'alloy', mass: 3.5 },
+          { size: [1.2, 1.2, 1.2], pos: [2.5, 1.2, 2.0], type: 'elastic', mass: 2.2 }
+        ]
+      }
     ];
-    const lines = [headers.join(',')];
-    this.history.forEach((pt) => {
-      lines.push([
-        pt.simTime.toFixed(2),
-        pt.tMax.toFixed(2),
-        pt.tAvg.toFixed(2),
-        pt.tMin.toFixed(2),
-        pt.inputPowerW.toFixed(2),
-        pt.absorbedPowerW.toFixed(2),
-        pt.coolingLossW.toFixed(2),
-        pt.cumulativeEnergyJ.toFixed(2),
-        pt.heatingEfficiencyPct.toFixed(2),
-        pt.bFieldMt.toFixed(3),
-        pt.heatingRateCs.toFixed(3)
-      ].join(','));
+
+    /* =========================================================================
+       4. MAIN GAME ENGINE
+       ========================================================================= */
+    class GravityGame {
+      constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.sound = new SoundEngine();
+        this.textures = createFacilityTextures();
+
+        // Settings
+        this.settings = {
+          quality: 'auto',
+          sensitivity: 1.0,
+          volume: 0.7,
+          showPerf: true
+        };
+        this.effectiveQuality = 'high';
+
+        // State
+        this.mode = 'title'; // 'title' | 'playing' | 'paused' | 'victory'
+        this.stageIndex = 0;
+        this.gravityDir = new CANNON.Vec3(0, -1, 0);
+        this.gravityStrength = 9.81;
+        this.checkpointPos = new THREE.Vector3(0, 2.2, 14);
+        this.checkpointYaw = 0;
+
+        // Stats
+        this.totalElapsed = 0;
+        this.restartsCount = 0;
+        this.fpsSamples = [];
+        this.stepAccum = 0;
+        this.walkBobTimer = 0;
+        this.toastTimer = 0;
+
+        // Input state
+        this.keys = {};
+        this.yaw = 0;
+        this.pitch = 0;
+        this.isCrouching = false;
+        this.crouchFactor = 0; // 0 = stand, 1 = crouch
+        this.isGrounded = false;
+        this.isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+        if (this.isTouchDevice) {
+          document.body.classList.add('touch-device');
+        }
+
+        this.joystickVec = { x: 0, y: 0 };
+        this.touchLookId = null;
+        this.touchLookPrev = { x: 0, y: 0 };
+
+        // Grabbing state
+        this.heldBody = null;
+        this.heldMesh = null;
+        this.holdDistance = 3.2;
+        this.hoveredInteractable = null;
+
+        // World containers
+        this.stageGroup = new THREE.Group();
+        this.dynamicMeshes = [];
+        this.dynamicBodies = [];
+        this.staticBodies = [];
+        this.plates = [];
+        this.platforms = [];
+        this.gravitySwitches = [];
+        this.doorData = null;
+        this.exitBeacon = null;
+        this.particles = null;
+        this.distortionRing = null;
+
+        this.initThree();
+        this.initPhysics();
+        this.bindEvents();
+        this.buildStageSelectUI();
+        this.loadStage(0, false);
+        this.applyQualitySetting('auto');
+
+        this.lastFrameTime = performance.now();
+        this.fpsCounterTime = this.lastFrameTime;
+        this.framesSinceFpsUpdate = 0;
+        this.currentFps = 60;
+        this.currentFrameMs = 16.7;
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      initThree() {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x070c15);
+        this.scene.fog = new THREE.FogExp2(0x070c15, 0.022);
+        this.scene.add(this.stageGroup);
+
+        this.camera = new THREE.PerspectiveCamera(
+          74,
+          window.innerWidth / window.innerHeight,
+          0.1,
+          120
+        );
+        this.camera.rotation.order = 'YXZ';
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+
+        // Environment map for PBR reflections
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        this.scene.environment = envTex;
+        pmrem.dispose();
+
+        // Lighting
+        const hemi = new THREE.HemisphereLight(0x88c8ff, 0x1b2436, 0.75);
+        this.scene.add(hemi);
+
+        this.dirLight = new THREE.DirectionalLight(0xdff3ff, 2.1);
+        this.dirLight.position.set(10, 22, 12);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.set(2048, 2048);
+        this.dirLight.shadow.camera.near = 2;
+        this.dirLight.shadow.camera.far = 60;
+        const d = 18;
+        this.dirLight.shadow.camera.left = -d;
+        this.dirLight.shadow.camera.right = d;
+        this.dirLight.shadow.camera.top = d;
+        this.dirLight.shadow.camera.bottom = -d;
+        this.dirLight.shadow.bias = -0.0005;
+        this.scene.add(this.dirLight);
+
+        // Postprocessing Composer + Bloom
+        this.composer = new EffectComposer(this.renderer);
+        this.renderPass = new RenderPass(this.scene, this.camera);
+        this.composer.addPass(this.renderPass);
+
+        this.bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth, window.innerHeight),
+          0.42, // strength
+          0.55, // radius
+          0.82  // threshold
+        );
+        this.composer.addPass(this.bloomPass);
+
+        // Gravity distortion visual ring & particle system
+        const ringGeo = new THREE.TorusGeometry(1.1, 0.03, 12, 48);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x4be1ff,
+          transparent: true,
+          opacity: 0.0
+        });
+        this.distortionRing = new THREE.Mesh(ringGeo, ringMat);
+        this.camera.add(this.distortionRing);
+        this.distortionRing.position.set(0, 0, -2.5);
+        this.scene.add(this.camera);
+
+        this.initParticles();
+      }
+
+      initParticles() {
+        const count = 260;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = (Math.random() - 0.5) * 24;
+          positions[i * 3 + 1] = Math.random() * 14;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 34;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+          color: 0x6ee7ff,
+          size: 0.09,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        this.particles = new THREE.Points(geo, mat);
+        this.scene.add(this.particles);
+      }
+
+      initPhysics() {
+        this.world = new CANNON.World();
+        this.world.gravity.set(0, -9.81, 0);
+        this.world.broadphase = new CANNON.SAPBroadphase(this.world);
+        this.world.allowSleep = true;
+        this.world.solver.iterations = 14;
+        this.world.solver.tolerance = 0.001;
+
+        this.defaultContactMat = new CANNON.Material('default');
+        this.elasticContactMat = new CANNON.Material('elastic');
+        this.highFrictionMat = new CANNON.Material('highFriction');
+        this.playerMat = new CANNON.Material('player');
+
+        this.world.addContactMaterial(
+          new CANNON.ContactMaterial(this.defaultContactMat, this.defaultContactMat, {
+            friction: 0.45,
+            restitution: 0.15
+          })
+        );
+        this.world.addContactMaterial(
+          new CANNON.ContactMaterial(this.elasticContactMat, this.defaultContactMat, {
+            friction: 0.3,
+            restitution: 0.88
+          })
+        );
+        this.world.addContactMaterial(
+          new CANNON.ContactMaterial(this.highFrictionMat, this.defaultContactMat, {
+            friction: 0.92,
+            restitution: 0.05
+          })
+        );
+        this.world.addContactMaterial(
+          new CANNON.ContactMaterial(this.playerMat, this.defaultContactMat, {
+            friction: 0.08,
+            restitution: 0.0
+          })
+        );
+
+        // Player sphere body for reliable collision & sliding
+        this.playerBody = new CANNON.Body({
+          mass: 75,
+          material: this.playerMat,
+          shape: new CANNON.Sphere(0.65),
+          linearDamping: 0.06,
+          fixedRotation: true
+        });
+        this.playerBody.addEventListener('collide', (e) => {
+          const contactNormal = new CANNON.Vec3();
+          e.contact.ni.negate(contactNormal);
+          if (contactNormal.y > 0.55) {
+            this.isGrounded = true;
+          }
+        });
+        this.world.addBody(this.playerBody);
+      }
+
+      clearStage() {
+        this.releaseGrab(false);
+        while (this.stageGroup.children.length > 0) {
+          const child = this.stageGroup.children[0];
+          this.stageGroup.remove(child);
+        }
+        for (const b of this.dynamicBodies) {
+          this.world.removeBody(b);
+        }
+        for (const b of this.staticBodies) {
+          this.world.removeBody(b);
+        }
+        this.dynamicMeshes = [];
+        this.dynamicBodies = [];
+        this.staticBodies = [];
+        this.plates = [];
+        this.platforms = [];
+        this.gravitySwitches = [];
+        this.doorData = null;
+        this.exitBeacon = null;
+      }
+
+      addStaticBox(pos, size, matProps = {}) {
+        const [sx, sy, sz] = size;
+        const geo = new THREE.BoxGeometry(sx, sy, sz);
+        const mat = new THREE.MeshStandardMaterial({
+          color: matProps.color ?? 0x223047,
+          map: matProps.useFloorMap ? this.textures.floorMap : null,
+          roughnessMap: matProps.useFloorMap ? this.textures.floorRough : null,
+          roughness: matProps.roughness ?? 0.55,
+          metalness: matProps.metalness ?? 0.45,
+          emissive: matProps.emissive ? new THREE.Color(matProps.emissive) : new THREE.Color(0x000000),
+          emissiveIntensity: matProps.emissiveIntensity ?? 0
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+        mesh.castShadow = matProps.castShadow ?? true;
+        mesh.receiveShadow = matProps.receiveShadow ?? true;
+        this.stageGroup.add(mesh);
+
+        const body = new CANNON.Body({
+          mass: 0,
+          material: this.defaultContactMat,
+          shape: new CANNON.Box(new CANNON.Vec3(sx * 0.5, sy * 0.5, sz * 0.5)),
+          position: new CANNON.Vec3(pos[0], pos[1], pos[2])
+        });
+        this.world.addBody(body);
+        this.staticBodies.push(body);
+        return { mesh, body };
+      }
+
+      addPhysicsBlock(cfg) {
+        const [sx, sy, sz] = cfg.size;
+        const typePresets = {
+          alloy: { color: 0x38bdf8, metalness: 0.72, roughness: 0.28, cmat: this.defaultContactMat },
+          tungsten: { color: 0xf59e0b, metalness: 0.88, roughness: 0.22, cmat: this.defaultContactMat },
+          elastic: { color: 0x34d399, metalness: 0.25, roughness: 0.35, cmat: this.elasticContactMat },
+          highFriction: { color: 0xa78bfa, metalness: 0.4, roughness: 0.75, cmat: this.highFrictionMat }
+        };
+        const preset = typePresets[cfg.type] || typePresets.alloy;
+
+        const geo = new THREE.BoxGeometry(sx, sy, sz);
+        const mat = new THREE.MeshStandardMaterial({
+          color: preset.color,
+          map: this.textures.crateMap,
+          metalness: preset.metalness,
+          roughness: preset.roughness,
+          emissive: preset.color,
+          emissiveIntensity: 0.12
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.interactLabel = `${cfg.type.toUpperCase()} (${cfg.mass.toFixed(1)}kg)`;
+        this.stageGroup.add(mesh);
+
+        const body = new CANNON.Body({
+          mass: cfg.mass,
+          material: preset.cmat,
+          shape: new CANNON.Box(new CANNON.Vec3(sx * 0.5, sy * 0.5, sz * 0.5)),
+          position: new CANNON.Vec3(cfg.pos[0], cfg.pos[1], cfg.pos[2]),
+          linearDamping: 0.08,
+          angularDamping: 0.14
+        });
+        body.addEventListener('collide', (e) => {
+          const relVel = e.contact.getImpactVelocityAlongNormal();
+          if (relVel > 2.6 && this.mode === 'playing') {
+            this.sound.playImpact(relVel / 6);
+          }
+        });
+
+        this.world.addBody(body);
+        mesh.userData.body = body;
+        body.userData = { mesh, mass: cfg.mass };
+        this.dynamicMeshes.push(mesh);
+        this.dynamicBodies.push(body);
+      }
+
+      loadStage(index, resetTimer = false) {
+        this.clearStage();
+        this.stageIndex = ((index % STAGES.length) + STAGES.length) % STAGES.length;
+        const st = STAGES[this.stageIndex];
+
+        if (resetTimer) {
+          this.totalElapsed = 0;
+          this.restartsCount = 0;
+        }
+
+        // Reset Gravity
+        this.setGravity(st.gravity.x, st.gravity.y, st.gravity.z, false);
+
+        // Floor & Perimeter Walls
+        this.addStaticBox([0, -0.5, 0], [26, 1, 38], { useFloorMap: true, roughness: 0.45, metalness: 0.5 });
+        // Ceiling
+        this.addStaticBox([0, 13.5, 0], [26, 1, 38], { color: 0x111927, roughness: 0.7, metalness: 0.3, castShadow: false });
+        // Left & Right Walls
+        this.addStaticBox([-12.5, 6.5, 0], [1, 14, 38], { color: 0x172234, roughness: 0.6 });
+        this.addStaticBox([12.5, 6.5, 0], [1, 14, 38], { color: 0x172234, roughness: 0.6 });
+        // Back Wall
+        this.addStaticBox([0, 6.5, 18.5], [26, 14, 1], { color: 0x172234, roughness: 0.6 });
+
+        // Front Wall with Doorway opening
+        const doorW = st.door.width;
+        const doorH = st.door.height;
+        const frontZ = st.door.pos[2];
+        const sideW = (25 - doorW) * 0.5;
+        this.addStaticBox([-(doorW * 0.5 + sideW * 0.5), 6.5, frontZ], [sideW, 14, 1.2], { color: 0x172234 });
+        this.addStaticBox([(doorW * 0.5 + sideW * 0.5), 6.5, frontZ], [sideW, 14, 1.2], { color: 0x172234 });
+        const topH = 13.5 - doorH;
+        this.addStaticBox([0, doorH + topH * 0.5, frontZ], [doorW, topH, 1.2], { color: 0x172234 });
+
+        // Extra architectural details per stage
+        if (st.id === 3) {
+          // Elevated side ledge for high pressure plate
+          this.addStaticBox([-4.5, 2.0, -4.0], [5.5, 4.0, 5.5], { color: 0x1e2e47, useFloorMap: true });
+          this.addStaticBox([0, 2.0, -14.5], [10, 4.0, 6.5], { color: 0x1e2e47, useFloorMap: true });
+        }
+
+        // Security Door
+        const doorGeo = new THREE.BoxGeometry(doorW, doorH, st.door.thickness);
+        const doorMat = new THREE.MeshStandardMaterial({
+          color: 0xff5c6c,
+          emissive: 0xff2a44,
+          emissiveIntensity: 0.35,
+          metalness: 0.75,
+          roughness: 0.25
+        });
+        const doorMesh = new THREE.Mesh(doorGeo, doorMat);
+        doorMesh.position.set(st.door.pos[0], st.door.pos[1], st.door.pos[2]);
+        doorMesh.castShadow = true;
+        this.stageGroup.add(doorMesh);
+
+        const doorBody = new CANNON.Body({
+          mass: 0,
+          shape: new CANNON.Box(new CANNON.Vec3(doorW * 0.5, doorH * 0.5, st.door.thickness * 0.5)),
+          position: new CANNON.Vec3(st.door.pos[0], st.door.pos[1], st.door.pos[2])
+        });
+        this.world.addBody(doorBody);
+        this.staticBodies.push(doorBody);
+        this.doorData = {
+          mesh: doorMesh,
+          body: doorBody,
+          closedY: st.door.pos[1],
+          openY: st.door.pos[1] + doorH + 1.2,
+          isOpen: false
+        };
+
+        // Pressure Plates
+        for (const p of st.plates) {
+          const pGeo = new THREE.CylinderGeometry(p.radius, p.radius * 1.08, 0.16, 28);
+          const pMat = new THREE.MeshStandardMaterial({
+            color: 0xff9d42,
+            emissive: 0xff7b00,
+            emissiveIntensity: 0.25,
+            roughness: 0.35,
+            metalness: 0.6
+          });
+          const pMesh = new THREE.Mesh(pGeo, pMat);
+          pMesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+          if (p.inverted) pMesh.rotation.x = Math.PI;
+          pMesh.receiveShadow = true;
+          this.stageGroup.add(pMesh);
+          this.plates.push({ ...p, mesh: pMesh, mat: pMat, active: false });
+        }
+
+        // Moving Platforms
+        for (const pf of st.platforms) {
+          const [sx, sy, sz] = pf.size;
+          const pfGeo = new THREE.BoxGeometry(sx, sy, sz);
+          const pfMat = new THREE.MeshStandardMaterial({
+            color: 0x3b82f6,
+            emissive: 0x1d4ed8,
+            emissiveIntensity: 0.25,
+            metalness: 0.7,
+            roughness: 0.3
+          });
+          const pfMesh = new THREE.Mesh(pfGeo, pfMat);
+          pfMesh.position.set(...pf.start);
+          pfMesh.castShadow = true;
+          pfMesh.receiveShadow = true;
+          this.stageGroup.add(pfMesh);
+
+          const pfBody = new CANNON.Body({
+            mass: 0,
+            type: CANNON.Body.KINEMATIC,
+            material: this.defaultContactMat,
+            shape: new CANNON.Box(new CANNON.Vec3(sx * 0.5, sy * 0.5, sz * 0.5)),
+            position: new CANNON.Vec3(...pf.start)
+          });
+          this.world.addBody(pfBody);
+          this.staticBodies.push(pfBody);
+          this.platforms.push({
+            ...pf,
+            mesh: pfMesh,
+            body: pfBody,
+            phase: 0,
+            prevPos: new CANNON.Vec3(...pf.start)
+          });
+        }
+
+        // Gravity Switch Terminals
+        for (const sw of st.gravitySwitches) {
+          const group = new THREE.Group();
+          group.position.set(sw.pos[0], sw.pos[1], sw.pos[2]);
+
+          const ped = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.52, 1.2, 16),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.25 })
+          );
+          ped.castShadow = true;
+          group.add(ped);
+
+          const orbMat = new THREE.MeshStandardMaterial({
+            color: 0x4be1ff,
+            emissive: 0x4be1ff,
+            emissiveIntensity: 0.9,
+            roughness: 0.1
+          });
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), orbMat);
+          orb.position.y = 0.95;
+          group.add(orb);
+
+          orb.userData.isGravitySwitch = true;
+          orb.userData.switchData = sw;
+          orb.userData.interactLabel = `[E] ${sw.label}`;
+          ped.userData.isGravitySwitch = true;
+          ped.userData.switchData = sw;
+          ped.userData.interactLabel = `[E] ${sw.label}`;
+
+          this.stageGroup.add(group);
+          this.gravitySwitches.push({ ...sw, group, orb, orbMat });
+        }
+
+        // Exit Portal Beacon
+        const beaconGeo = new THREE.TorusGeometry(1.5, 0.08, 16, 42);
+        const beaconMat = new THREE.MeshStandardMaterial({
+          color: 0x46f0a8,
+          emissive: 0x46f0a8,
+          emissiveIntensity: 1.3
+        });
+        this.exitBeacon = new THREE.Mesh(beaconGeo, beaconMat);
+        this.exitBeacon.position.set(st.exitPos[0], st.exitPos[1] + 1.8, st.exitPos[2]);
+        this.stageGroup.add(this.exitBeacon);
+
+        // Physics Blocks
+        for (const b of st.blocks) {
+          this.addPhysicsBlock(b);
+        }
+
+        // Checkpoint & Player Placement
+        this.checkpointPos.set(st.spawn[0], st.spawn[1], st.spawn[2]);
+        this.checkpointYaw = st.yaw;
+        this.respawnPlayer(false);
+
+        // Update HUD
+        document.getElementById('hud-stage').textContent = st.name;
+        document.getElementById('objective-banner').textContent = `목표: ${st.objective}`;
+        this.highlightActiveStageChip();
+      }
+
+      respawnPlayer(countRestart = true) {
+        this.releaseGrab(false);
+        if (countRestart) {
+          this.restartsCount++;
+          this.showToast('체크포인트에서 복귀했습니다.');
+        }
+        this.playerBody.position.set(
+          this.checkpointPos.x,
+          this.checkpointPos.y,
+          this.checkpointPos.z
+        );
+        this.playerBody.velocity.set(0, 0, 0);
+        this.playerBody.angularVelocity.set(0, 0, 0);
+        this.yaw = this.checkpointYaw;
+        this.pitch = 0;
+        this.isCrouching = false;
+        this.crouchFactor = 0;
+        this.syncCameraToPlayer();
+      }
+
+      setGravity(gx, gy, gz, playSound = true) {
+        const vec = new CANNON.Vec3(gx, gy, gz);
+        const len = vec.length();
+        if (len > 0.0001) {
+          this.gravityDir.copy(vec).scale(1 / len, this.gravityDir);
+          this.gravityStrength = len;
+        } else {
+          this.gravityDir.set(0, -1, 0);
+          this.gravityStrength = 0;
+        }
+        this.world.gravity.set(gx, gy, gz);
+
+        const gRatio = (this.gravityStrength / 9.81).toFixed(2);
+        let dirLabel = 'DOWN';
+        if (this.gravityDir.y > 0.5) dirLabel = 'UP (INVERTED)';
+        else if (this.gravityStrength < 0.05) dirLabel = 'ZERO-G';
+        else if (Math.abs(this.gravityDir.x) > 0.5) dirLabel = this.gravityDir.x > 0 ? 'RIGHT' : 'LEFT';
+
+        document.getElementById('hud-gravity').textContent = `${dirLabel} · ${gRatio}g`;
+
+        if (playSound) {
+          this.sound.playGravityShift(this.gravityDir.y > 0);
+          this.distortionRing.material.opacity = 0.65;
+          this.distortionRing.material.color.setHex(this.gravityDir.y > 0 ? 0xff9d42 : 0x4be1ff);
+        }
+      }
+
+      toggleGravitySwitch(sw) {
+        if (sw.mode === 'toggleUp') {
+          const currentlyUp = this.gravityDir.y > 0.5;
+          this.setGravity(0, currentlyUp ? -9.81 : 9.81, 0, true);
+          this.showToast(currentlyUp ? '중력 방향: 표준 (DOWN)' : '중력 방향: 상향 반전 (UP)');
+        } else if (sw.mode === 'toggleLowG') {
+          const isLow = this.gravityStrength < 7.5;
+          const targetG = isLow ? 9.81 : 9.81 * (sw.scale || 0.35);
+          this.setGravity(0, -targetG, 0, true);
+          this.showToast(isLow ? '중력 강도: 표준 (1.00g)' : `중력 강도: 저중력 (${(targetG / 9.81).toFixed(2)}g)`);
+        }
+      }
+
+      /* =====================================================================
+         5. OBJECT GRABBING, LIFTING & THROWING
+         ===================================================================== */
+      getAimRay() {
+        const origin = new THREE.Vector3();
+        const dir = new THREE.Vector3(0, 0, -1);
+        this.camera.getWorldPosition(origin);
+        dir.applyQuaternion(this.camera.quaternion).normalize();
+        return { origin, dir };
+      }
+
+      updateHoverTarget() {
+        if (this.heldBody) {
+          this.hoveredInteractable = null;
+          document.getElementById('crosshair').className = 'holding';
+          const prompt = document.getElementById('prompt-text');
+          prompt.textContent = '[E / 좌클릭] 놓기 · [우클릭 / Q] 던지기';
+          prompt.classList.add('visible');
+          return;
+        }
+
+        const { origin, dir } = this.getAimRay();
+        const raycaster = new THREE.Raycaster(origin, dir, 0.1, 5.2);
+        const candidates = [
+          ...this.dynamicMeshes,
+          ...this.gravitySwitches.flatMap((s) => [s.orb, s.group.children[0]])
+        ];
+        const hits = raycaster.intersectObjects(candidates, false);
+        const prompt = document.getElementById('prompt-text');
+        const crosshair = document.getElementById('crosshair');
+
+        if (hits.length > 0) {
+          const obj = hits[0].object;
+          this.hoveredInteractable = obj;
+          crosshair.className = 'interactable';
+          prompt.textContent = obj.userData.interactLabel || '[E] 상호작용';
+          prompt.classList.add('visible');
+        } else {
+          this.hoveredInteractable = null;
+          crosshair.className = '';
+          prompt.classList.remove('visible');
+        }
+      }
+
+      triggerPrimaryInteract() {
+        if (this.mode !== 'playing') return;
+        this.sound.init();
+
+        if (this.heldBody) {
+          this.releaseGrab(false);
+          return;
+        }
+
+        const target = this.hoveredInteractable;
+        if (!target) return;
+
+        if (target.userData.isGravitySwitch) {
+          this.toggleGravitySwitch(target.userData.switchData);
+          return;
+        }
+
+        if (target.userData.body) {
+          const body = target.userData.body;
+          this.heldBody = body;
+          this.heldMesh = target;
+          this.holdDistance = Math.min(4.0, Math.max(2.0, target.position.distanceTo(this.camera.position)));
+          body.wakeUp();
+          body.angularDamping = 0.85;
+          this.sound.playGrab(true);
+        }
+      }
+
+      triggerThrow() {
+        if (this.mode !== 'playing' || !this.heldBody) return;
+        this.sound.init();
+        this.releaseGrab(true);
+      }
+
+      releaseGrab(throwImpulse = false) {
+        if (!this.heldBody) return;
+        const body = this.heldBody;
+        body.angularDamping = 0.14;
+        body.wakeUp();
+
+        if (throwImpulse) {
+          const { dir } = this.getAimRay();
+          const throwSpeed = Math.max(8, Math.min(18, 52 / Math.max(1.5, body.mass)));
+          body.velocity.set(
+            dir.x * throwSpeed + this.playerBody.velocity.x * 0.4,
+            dir.y * throwSpeed + 1.8,
+            dir.z * throwSpeed + this.playerBody.velocity.z * 0.4
+          );
+          this.sound.playThrow();
+        } else {
+          this.sound.playGrab(false);
+        }
+
+        this.heldBody = null;
+        this.heldMesh = null;
+      }
+
+      updateHeldObject(dt) {
+        if (!this.heldBody) return;
+        const { origin, dir } = this.getAimRay();
+        const desiredPos = origin.clone().addScaledVector(dir, this.holdDistance);
+
+        // Clamp within stage floor/walls so held object doesn't clip out
+        const st = STAGES[this.stageIndex];
+        desiredPos.x = Math.max(st.bounds.minX + 1.2, Math.min(st.bounds.maxX - 1.2, desiredPos.x));
+        desiredPos.y = Math.max(0.85, Math.min(st.bounds.maxY - 1.2, desiredPos.y));
+        desiredPos.z = Math.max(st.bounds.minZ + 1.5, Math.min(st.bounds.maxZ - 1.5, desiredPos.z));
+
+        const toTarget = new CANNON.Vec3(
+          desiredPos.x - this.heldBody.position.x,
+          desiredPos.y - this.heldBody.position.y,
+          desiredPos.z - this.heldBody.position.z
+        );
+
+        const stiffness = 14.0;
+        this.heldBody.velocity.set(
+          toTarget.x * stiffness,
+          toTarget.y * stiffness,
+          toTarget.z * stiffness
+        );
+        this.heldBody.angularVelocity.scale(0.6, this.heldBody.angularVelocity);
+      }
+
+      /* =====================================================================
+         6. PLAYER MOVEMENT, PUZZLES & FIXED-TIMESTEP SIMULATION
+         ===================================================================== */
+      updatePlayer(dt) {
+        const wantCrouch = !!(this.keys['ControlLeft'] || this.keys['ControlRight'] || this.keys['KeyC'] || this.isCrouching);
+        const targetCrouch = wantCrouch ? 1 : 0;
+        this.crouchFactor += (targetCrouch - this.crouchFactor) * Math.min(1, dt * 12);
+
+        // Forward / Right vectors on XZ plane
+        const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+        const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+
+        let moveX = this.joystickVec.x;
+        let moveZ = this.joystickVec.y;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ += 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ -= 1;
+
+        const inputLen = Math.hypot(moveX, moveZ);
+        if (inputLen > 1) {
+          moveX /= inputLen;
+          moveZ /= inputLen;
+        }
+
+        const isSprinting = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight']) && !wantCrouch && moveZ > 0.1;
+        const maxSpeed = wantCrouch ? 3.4 : (isSprinting ? 9.2 : 6.2);
+
+        const wishDir = new THREE.Vector3()
+          .addScaledVector(right, moveX)
+          .addScaledVector(forward, moveZ);
+        if (wishDir.lengthSq() > 0.0001) wishDir.normalize();
+
+        const targetVx = wishDir.x * maxSpeed;
+        const targetVz = wishDir.z * maxSpeed;
+
+        // Smooth acceleration & deceleration
+        const accel = this.isGrounded ? (inputLen > 0.05 ? 14.0 : 10.0) : 4.5;
+        const factor = Math.min(1, dt * accel);
+        this.playerBody.velocity.x += (targetVx - this.playerBody.velocity.x) * factor;
+        this.playerBody.velocity.z += (targetVz - this.playerBody.velocity.z) * factor;
+
+        // Jump
+        if ((this.keys['Space'] || this.jumpQueued) && this.isGrounded) {
+          const jumpImp = this.gravityStrength < 5.0 ? 5.2 : 7.4;
+          this.playerBody.velocity.y = Math.max(this.playerBody.velocity.y, jumpImp);
+          this.isGrounded = false;
+          this.jumpQueued = false;
+          this.sound.playJump();
+        } else {
+          this.jumpQueued = false;
+        }
+
+        // Footstep sound & bobbing
+        const horizSpeed = Math.hypot(this.playerBody.velocity.x, this.playerBody.velocity.z);
+        if (this.isGrounded && horizSpeed > 1.2) {
+          const prevBob = this.walkBobTimer;
+          this.walkBobTimer += dt * (isSprinting ? 13 : 9);
+          if (Math.floor(prevBob / Math.PI) !== Math.floor(this.walkBobTimer / Math.PI)) {
+            this.sound.playStep(isSprinting);
+          }
+        } else {
+          this.walkBobTimer = 0;
+        }
+
+        // Safety fallback if player falls out of bounds
+        const st = STAGES[this.stageIndex];
+        if (
+          this.playerBody.position.y < st.bounds.minY ||
+          this.playerBody.position.y > st.bounds.maxY + 2
+        ) {
+          this.respawnPlayer(true);
+        }
+      }
+
+      syncCameraToPlayer() {
+        const eyeOffset = 1.05 - this.crouchFactor * 0.45;
+        const bobOffset = Math.sin(this.walkBobTimer) * 0.055;
+        this.camera.position.set(
+          this.playerBody.position.x,
+          this.playerBody.position.y + eyeOffset + bobOffset,
+          this.playerBody.position.z
+        );
+        this.camera.rotation.y = this.yaw;
+        this.camera.rotation.x = this.pitch;
+      }
+
+      updatePlatformsAndPuzzles(dt, elapsed) {
+        // 1. Moving Platforms
+        for (const pf of this.platforms) {
+          pf.phase += dt * pf.speed;
+          const t = (Math.sin(pf.phase) + 1) * 0.5;
+          const nx = pf.start[0] + (pf.end[0] - pf.start[0]) * t;
+          const ny = pf.start[1] + (pf.end[1] - pf.start[1]) * t;
+          const nz = pf.start[2] + (pf.end[2] - pf.start[2]) * t;
+
+          const deltaX = nx - pf.body.position.x;
+          const deltaY = ny - pf.body.position.y;
+          const deltaZ = nz - pf.body.position.z;
+
+          pf.body.position.set(nx, ny, nz);
+          pf.mesh.position.set(nx, ny, nz);
+
+          // Carry player if standing on platform
+          const [sx, sy, sz] = pf.size;
+          const dx = Math.abs(this.playerBody.position.x - nx);
+          const dz = Math.abs(this.playerBody.position.z - nz);
+          const dy = this.playerBody.position.y - (ny + sy * 0.5 + 0.65);
+          if (dx < sx * 0.55 && dz < sz * 0.55 && Math.abs(dy) < 0.45) {
+            this.playerBody.position.x += deltaX;
+            this.playerBody.position.y += deltaY;
+            this.playerBody.position.z += deltaZ;
+            this.isGrounded = true;
+          }
+        }
+
+        // 2. Pressure Plates
+        let allPlatesActive = this.plates.length > 0;
+        for (const p of this.plates) {
+          let massOnPlate = 0;
+          for (const body of this.dynamicBodies) {
+            const distXZ = Math.hypot(body.position.x - p.pos[0], body.position.z - p.pos[2]);
+            const distY = Math.abs(body.position.y - p.pos[1]);
+            if (distXZ <= p.radius + 0.35 && distY <= 1.65) {
+              massOnPlate += body.mass;
+            }
+          }
+          // Player can also step on non-inverted plates
+          if (!p.inverted) {
+            const pDistXZ = Math.hypot(this.playerBody.position.x - p.pos[0], this.playerBody.position.z - p.pos[2]);
+            const pDistY = Math.abs(this.playerBody.position.y - p.pos[1]);
+            if (pDistXZ <= p.radius + 0.25 && pDistY <= 1.4) {
+              massOnPlate += 75;
+            }
+          }
+
+          const active = massOnPlate >= p.requiredMass;
+          if (!active) allPlatesActive = false;
+
+          if (active !== p.active) {
+            p.active = active;
+            p.mat.color.setHex(active ? 0x46f0a8 : 0xff9d42);
+            p.mat.emissive.setHex(active ? 0x22c55e : 0xff7b00);
+          }
+          const targetScaleY = active ? 0.45 : 1.0;
+          p.mesh.scale.y += (targetScaleY - p.mesh.scale.y) * Math.min(1, dt * 12);
+        }
+
+        // 3. Door Animation & Physics Collision Toggle
+        if (this.doorData) {
+          const shouldOpen = allPlatesActive;
+          if (shouldOpen !== this.doorData.isOpen) {
+            this.doorData.isOpen = shouldOpen;
+            this.sound.playDoor(shouldOpen);
+            this.doorData.mesh.material.color.setHex(shouldOpen ? 0x46f0a8 : 0xff5c6c);
+            this.doorData.mesh.material.emissive.setHex(shouldOpen ? 0x22c55e : 0xff2a44);
+
+            if (shouldOpen && this.world.bodies.includes(this.doorData.body)) {
+              this.world.removeBody(this.doorData.body);
+            } else if (!shouldOpen && !this.world.bodies.includes(this.doorData.body)) {
+              this.world.addBody(this.doorData.body);
+            }
+          }
+          const targetY = this.doorData.isOpen ? this.doorData.openY : this.doorData.closedY;
+          this.doorData.mesh.position.y += (targetY - this.doorData.mesh.position.y) * Math.min(1, dt * 5);
+        }
+
+        // 4. Gravity Switches rotation & Exit Portal Check
+        for (const sw of this.gravitySwitches) {
+          sw.orb.rotation.y += dt * 1.8;
+          sw.orb.position.y = 0.95 + Math.sin(elapsed * 3.0) * 0.08;
+        }
+
+        if (this.exitBeacon) {
+          this.exitBeacon.rotation.z += dt * 1.1;
+          const st = STAGES[this.stageIndex];
+          const distToExit = Math.hypot(
+            this.playerBody.position.x - st.exitPos[0],
+            this.playerBody.position.z - st.exitPos[2]
+          );
+          if (this.doorData && this.doorData.isOpen && distToExit < 2.2) {
+            this.completeCurrentStage();
+          }
+        }
+
+        // 5. Distortion ring fade & particle drift
+        if (this.distortionRing.material.opacity > 0.01) {
+          this.distortionRing.material.opacity = Math.max(0, this.distortionRing.material.opacity - dt * 1.3);
+          this.distortionRing.rotation.z += dt * 3.5;
+        }
+      }
+
+      completeCurrentStage() {
+        this.sound.playStageClear();
+        if (this.stageIndex + 1 < STAGES.length) {
+          this.loadStage(this.stageIndex + 1, false);
+          this.showToast(`STAGE 0${this.stageIndex + 1} 진입!`);
+        } else {
+          this.showVictory();
+        }
+      }
+
+      stepSimulation(dt) {
+        const fixedStep = 1 / 60;
+        this.stepAccum += Math.min(dt, 0.05);
+        let substeps = 0;
+        while (this.stepAccum >= fixedStep && substeps < 5) {
+          this.world.step(fixedStep);
+          this.stepAccum -= fixedStep;
+          substeps++;
+        }
+
+        // Sync dynamic physics meshes
+        for (let i = 0; i < this.dynamicBodies.length; i++) {
+          const body = this.dynamicBodies[i];
+          const mesh = this.dynamicMeshes[i];
+          mesh.position.copy(body.position);
+          mesh.quaternion.copy(body.quaternion);
+        }
+      }
+
+      /* =====================================================================
+         7. QUALITY SCALING, FPS MONITOR & UI FLOW
+         ===================================================================== */
+      applyQualitySetting(mode) {
+        this.settings.quality = mode;
+        const resolved = mode === 'auto'
+          ? (this.currentFps < 34 ? 'low' : (this.currentFps < 52 ? 'medium' : 'high'))
+          : mode;
+        this.effectiveQuality = resolved;
+
+        if (resolved === 'high') {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.dirLight.castShadow = true;
+          this.dirLight.shadow.mapSize.set(2048, 2048);
+          this.bloomPass.enabled = true;
+          this.bloomPass.strength = 0.42;
+        } else if (resolved === 'medium') {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+          this.dirLight.castShadow = true;
+          this.dirLight.shadow.mapSize.set(1024, 1024);
+          this.bloomPass.enabled = true;
+          this.bloomPass.strength = 0.25;
+        } else {
+          this.renderer.setPixelRatio(1);
+          this.dirLight.castShadow = false;
+          this.bloomPass.enabled = false;
+        }
+
+        this.composer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('hud-quality').textContent =
+          `품질: ${mode.toUpperCase()} (${resolved.toUpperCase()})`;
+      }
+
+      updatePerformanceHud(now) {
+        this.framesSinceFpsUpdate++;
+        const elapsed = now - this.fpsCounterTime;
+        if (elapsed >= 500) {
+          this.currentFps = Math.round((this.framesSinceFpsUpdate * 1000) / elapsed);
+          this.currentFrameMs = (elapsed / this.framesSinceFpsUpdate).toFixed(1);
+          this.fpsSamples.push(this.currentFps);
+          this.framesSinceFpsUpdate = 0;
+          this.fpsCounterTime = now;
+
+          const perfBox = document.querySelector('.perf-box');
+          perfBox.style.display = this.settings.showPerf ? 'block' : 'none';
+          document.getElementById('hud-fps').textContent = `${this.currentFps} FPS`;
+          document.getElementById('hud-ms').textContent = this.currentFrameMs;
+
+          if (this.settings.quality === 'auto' && this.mode === 'playing') {
+            this.applyQualitySetting('auto');
+          }
+        }
+      }
+
+      showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        this.toastTimer = 2.0;
+      }
+
+      setMode(newMode) {
+        this.mode = newMode;
+        document.getElementById('title-screen').classList.toggle('visible', newMode === 'title');
+        document.getElementById('pause-screen').classList.toggle('visible', newMode === 'paused');
+        document.getElementById('victory-screen').classList.toggle('visible', newMode === 'victory');
+        document.getElementById('hud').classList.toggle('active', newMode === 'playing');
+        document.getElementById('touch-controls').classList.toggle('active', newMode === 'playing');
+
+        if (newMode === 'playing') {
+          this.sound.init();
+          if (!this.isTouchDevice && document.pointerLockElement !== this.canvas) {
+            this.canvas.requestPointerLock?.();
+          }
+        } else if (document.pointerLockElement === this.canvas) {
+          document.exitPointerLock?.();
+        }
+      }
+
+      showVictory() {
+        const secs = Math.floor(this.totalElapsed);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        const avgFps = this.fpsSamples.length
+          ? Math.round(this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length)
+          : this.currentFps;
+
+        document.getElementById('stat-time').textContent = `${mm}:${ss}`;
+        document.getElementById('stat-restarts').textContent = String(this.restartsCount);
+        document.getElementById('stat-fps').textContent = String(avgFps);
+        this.setMode('victory');
+      }
+
+      buildStageSelectUI() {
+        const containers = [
+          document.getElementById('title-stage-list'),
+          document.getElementById('pause-stage-list')
+        ];
+        containers.forEach((box) => {
+          box.innerHTML = '';
+          STAGES.forEach((st, idx) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'stage-chip';
+            chip.dataset.idx = idx;
+            chip.textContent = `S0${st.id}: ${st.name.split('—')[1].trim()}`;
+            chip.addEventListener('click', () => {
+              this.loadStage(idx, false);
+              this.setMode('playing');
+            });
+            box.appendChild(chip);
+          });
+        });
+        this.highlightActiveStageChip();
+      }
+
+      highlightActiveStageChip() {
+        document.querySelectorAll('.stage-chip').forEach((chip) => {
+          chip.classList.toggle('active', Number(chip.dataset.idx) === this.stageIndex);
+        });
+      }
+
+      /* =====================================================================
+         8. INPUT & UI EVENT BINDINGS
+         ===================================================================== */
+      bindEvents() {
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          this.composer.setSize(window.innerWidth, window.innerHeight);
+          this.bloomPass.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('keydown', (e) => {
+          this.keys[e.code] = true;
+          if (e.code === 'Escape') {
+            if (this.mode === 'playing') this.setMode('paused');
+            else if (this.mode === 'paused') this.setMode('playing');
+          } else if (e.code === 'KeyE' && this.mode === 'playing') {
+            this.triggerPrimaryInteract();
+          } else if ((e.code === 'KeyQ') && this.mode === 'playing') {
+            this.triggerThrow();
+          } else if (e.code === 'KeyR' && this.mode === 'playing') {
+            this.respawnPlayer(true);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (this.mode !== 'playing') return;
+          if (document.pointerLockElement === this.canvas) {
+            const sens = 0.0022 * this.settings.sensitivity;
+            this.yaw -= e.movementX * sens;
+            this.pitch -= e.movementY * sens;
+            const maxPitch = Math.PI * 0.46;
+            this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch));
+          }
+        });
+
+        this.canvas.addEventListener('mousedown', (e) => {
+          if (this.mode !== 'playing') return;
+          if (document.pointerLockElement !== this.canvas && !this.isTouchDevice) {
+            this.canvas.requestPointerLock?.();
+          }
+          if (e.button === 0) {
+            this.triggerPrimaryInteract();
+          } else if (e.button === 2) {
+            this.triggerThrow();
+          }
+        });
+
+        this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        window.addEventListener('wheel', (e) => {
+          if (!this.heldBody) return;
+          this.holdDistance = Math.max(1.8, Math.min(4.8, this.holdDistance + e.deltaY * 0.002));
+        }, { passive: true });
+
+        // Touch Joystick & Look
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyTouchId = null;
+
+        joyZone.addEventListener('touchstart', (e) => {
+          const t = e.changedTouches[0];
+          joyTouchId = t.identifier;
+        }, { passive: true });
+
+        joyZone.addEventListener('touchmove', (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === joyTouchId) {
+              const rect = joyZone.getBoundingClientRect();
+              const cx = rect.left + rect.width * 0.5;
+              const cy = rect.top + rect.height * 0.5;
+              const maxR = rect.width * 0.38;
+              let dx = t.clientX - cx;
+              let dy = t.clientY - cy;
+              const dist = Math.hypot(dx, dy);
+              if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+              }
+              joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+              this.joystickVec.x = dx / maxR;
+              this.joystickVec.y = -dy / maxR;
+            }
+          }
+        }, { passive: true });
+
+        const resetJoy = (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === joyTouchId) {
+              joyTouchId = null;
+              joyKnob.style.transform = 'translate(0px, 0px)';
+              this.joystickVec = { x: 0, y: 0 };
+            }
+          }
+        };
+        joyZone.addEventListener('touchend', resetJoy, { passive: true });
+        joyZone.addEventListener('touchcancel', resetJoy, { passive: true });
+
+        const lookZone = document.getElementById('touch-look-zone');
+        lookZone.addEventListener('touchstart', (e) => {
+          const t = e.changedTouches[0];
+          this.touchLookId = t.identifier;
+          this.touchLookPrev = { x: t.clientX, y: t.clientY };
+        }, { passive: true });
+
+        lookZone.addEventListener('touchmove', (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === this.touchLookId) {
+              const dx = t.clientX - this.touchLookPrev.x;
+              const dy = t.clientY - this.touchLookPrev.y;
+              this.touchLookPrev = { x: t.clientX, y: t.clientY };
+              const sens = 0.0045 * this.settings.sensitivity;
+              this.yaw -= dx * sens;
+              this.pitch -= dy * sens;
+              this.pitch = Math.max(-Math.PI * 0.46, Math.min(Math.PI * 0.46, this.pitch));
+            }
+          }
+        }, { passive: true });
+
+        lookZone.addEventListener('touchend', (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === this.touchLookId) this.touchLookId = null;
+          }
+        }, { passive: true });
+
+        document.getElementById('btn-touch-jump').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.jumpQueued = true;
+        });
+        document.getElementById('btn-touch-crouch').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.isCrouching = !this.isCrouching;
+        });
+        document.getElementById('btn-touch-grab').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (this.heldBody) this.triggerThrow();
+          else this.triggerPrimaryInteract();
+        });
+        document.getElementById('btn-touch-pause').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.setMode('paused');
+        });
+
+        // Buttons & Settings
+        document.getElementById('btn-start').addEventListener('click', () => {
+          this.loadStage(0, true);
+          this.setMode('playing');
+        });
+
+        document.getElementById('btn-open-settings-title').addEventListener('click', () => {
+          this.setMode('paused');
+        });
+
+        document.getElementById('btn-resume').addEventListener('click', () => {
+          this.setMode('playing');
+        });
+
+        document.getElementById('btn-restart-stage').addEventListener('click', () => {
+          this.loadStage(this.stageIndex, false);
+          this.restartsCount++;
+          this.setMode('playing');
+        });
+
+        document.getElementById('btn-to-title').addEventListener('click', () => {
+          this.setMode('title');
+        });
+
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+          this.loadStage(0, true);
+          this.setMode('playing');
+        });
+
+        document.getElementById('opt-quality').addEventListener('change', (e) => {
+          this.applyQualitySetting(e.target.value);
+        });
+
+        document.getElementById('opt-sensitivity').addEventListener('input', (e) => {
+          this.settings.sensitivity = parseFloat(e.target.value);
+          document.getElementById('val-sensitivity').textContent = this.settings.sensitivity.toFixed(2);
+        });
+
+        document.getElementById('opt-volume').addEventListener('input', (e) => {
+          const pct = parseInt(e.target.value, 10);
+          this.settings.volume = pct / 100;
+          this.sound.setVolume(this.settings.volume);
+          document.getElementById('val-volume').textContent = String(pct);
+        });
+
+        document.getElementById('opt-show-perf').addEventListener('change', (e) => {
+          this.settings.showPerf = e.target.value === 'true';
+        });
+      }
+
+      /* =====================================================================
+         9. MAIN LOOP
+         ===================================================================== */
+      loop(now) {
+        const dt = Math.min(0.1, (now - this.lastFrameTime) / 1000);
+        this.lastFrameTime = now;
+        const elapsed = now / 1000;
+
+        this.updatePerformanceHud(now);
+
+        if (this.toastTimer > 0) {
+          this.toastTimer -= dt;
+          if (this.toastTimer <= 0) {
+            document.getElementById('toast').classList.remove('show');
+          }
+        }
+
+        if (this.mode === 'playing') {
+          this.totalElapsed += dt;
+          this.updatePlayer(dt);
+          this.updateHeldObject(dt);
+          this.stepSimulation(dt);
+          this.updatePlatformsAndPuzzles(dt, elapsed);
+          this.syncCameraToPlayer();
+          this.updateHoverTarget();
+        } else {
+          // Gentle idle camera orbit on title/pause/victory screens
+          const angle = elapsed * 0.18;
+          this.camera.position.set(Math.sin(angle) * 9.5, 6.2, Math.cos(angle) * 12.5);
+          this.camera.lookAt(0, 2.2, -3);
+        }
+
+        // Subtle particle drift
+        if (this.particles) {
+          this.particles.rotation.y = elapsed * 0.025;
+        }
+
+        this.composer.render();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      new GravityGame();
     });
-
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `induction-lab-data-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-}
-
-
-const canvas = document.getElementById('sim-canvas');
-const mirageEl = document.getElementById('mirage-overlay');
-
-const engine = new InductionPhysicsEngine();
-const sceneController = new InductionScene(canvas, mirageEl);
-const ui = new LabUI(engine, sceneController);
-
-window.addEventListener('resize', () => {
-  sceneController.resize();
-});
-
-let lastFrameTime = performance.now();
-let fpsAccumTime = 0;
-let fpsFrameCount = 0;
-let currentFps = 60;
-let currentFrameMs = 16.6;
-
-function animate(now) {
-  requestAnimationFrame(animate);
-
-  const rawDtSec = Math.max(0.0005, (now - lastFrameTime) / 1000);
-  lastFrameTime = now;
-  currentFrameMs = rawDtSec * 1000;
-
-  fpsAccumTime += rawDtSec;
-  fpsFrameCount += 1;
-  if (fpsAccumTime >= 0.5) {
-    currentFps = fpsFrameCount / fpsAccumTime;
-    sceneController.setAdaptiveQuality(currentFps);
-    fpsAccumTime = 0;
-    fpsFrameCount = 0;
-  }
-
-  engine.step(rawDtSec);
-  const stats = engine.getStats();
-  sceneController.update(engine, stats);
-  ui.updateTelemetry(stats, currentFps, currentFrameMs);
-}
-
-requestAnimationFrame(animate);
-</script>
+  </script>
 </body>
 </html>
