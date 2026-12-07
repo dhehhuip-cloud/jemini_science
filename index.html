@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark" data-mode="beginner">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>INDUCTION LAB — 3D 유도가열 과학 시뮬레이터</title>
+  <style>
+:root {
+  --bg-app: #0c1017;
+  --bg-panel: #131923;
+  --bg-surface: #1a2230;
+  --bg-input: #0f141d;
+  --text-main: #e6edf7;
+  --text-muted: #8b9bb4;
+  --border: #273244;
+  --accent: #38bdf8;
+  --accent-strong: #0284c7;
+  --warn: #ef4444;
+  --ok: #22c55e;
+  --font-sans: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-theme="light"] {
+  --bg-app: #eef2f6;
+  --bg-panel: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-input: #e2e8f0;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --border: #cbd5e1;
+  --accent: #0284c7;
+  --accent-strong: #0369a1;
+  --warn: #dc2626;
+  --ok: #16a34a;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 상단 바 */
+.top-bar {
+  height: 52px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  z-index: 20;
+}
+
+.brand-block {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.brand-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.brand-block h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.telemetry-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  min-width: 74px;
+}
+
+.metric-label {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.metric-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* 메인 워크스페이스 */
+.workspace {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+
+.canvas-wrap {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#sim-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* 고온 아지랑이 오버레이 */
+.mirage-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 180, 90, 0.06), transparent 55%);
+  backdrop-filter: blur(0px);
+  z-index: 4;
+}
+
+/* 실험 컨트롤 바 */
+.transport-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 10;
+}
+
+button, select {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-main);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+button:hover, select:hover {
+  border-color: var(--accent);
+}
+
+button.active {
+  background: var(--accent-strong);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.primary-btn {
+  background: var(--accent-strong);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.warn-btn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+/* 하단 분석 드로어 */
+.analytics-drawer {
+  height: 215px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 12;
+}
+
+.drawer-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-input);
+}
+
+.tab-btn {
+  border: none;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  padding: 6px 14px;
+  color: var(--text-muted);
+}
+
+.tab-btn.active {
+  background: var(--bg-panel);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.drawer-body {
+  flex: 1;
+  padding: 8px 12px;
+  overflow: hidden;
+  position: relative;
+}
+
+.tab-pane {
+  display: none;
+  height: 100%;
+}
+
+.tab-pane.active {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chart-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.chart-legend {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+#chart-canvas {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.table-scroll {
+  overflow: auto;
+  flex: 1;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+th, td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+th {
+  color: var(--text-muted);
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+}
+
+.preset-grid, .save-load-row, .compare-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.model-info p {
+  margin: 4px 0;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* 우측 제어 패널 */
+.control-panel {
+  width: 340px;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 10px 12px 24px;
+  z-index: 15;
+}
+
+.panel-section {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+
+.panel-section:last-child {
+  border-bottom: none;
+}
+
+.panel-section h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.control-row {
+  margin-bottom: 10px;
+}
+
+.row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.val-readout {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+select, input[type="range"] {
+  width: 100%;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.help-text {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.vis-chip {
+  text-align: left;
+  font-size: 11px;
+  padding: 6px 8px;
+}
+
+/* 초보자 모드 숨김 항목 */
+[data-mode="beginner"] .expert-only {
+  display: none;
+}
+
+.mobile-only {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .mobile-only {
+    display: inline-block;
+  }
+
+  .control-panel {
+    position: fixed;
+    top: 52px;
+    right: 0;
+    bottom: 0;
+    width: min(88vw, 340px);
+    transform: translateX(100%);
+    transition: transform 0.22s ease;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .control-panel.open {
+    transform: translateX(0);
+  }
+
+  .analytics-drawer {
+    height: 185px;
+  }
+
+  .telemetry-strip {
+    gap: 10px;
+  }
+
+  .metric {
+    min-width: 62px;
+  }
+}
+</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- 상단 계측 헤더 -->
+    <header class="top-bar">
+      <div class="brand-block">
+        <span class="brand-tag">RF INDUCTION // 3D LAB</span>
+        <h1>INDUCTION LAB</h1>
+      </div>
+
+      <div class="telemetry-strip" aria-label="실시간 계측치">
+        <div class="metric">
+          <span class="metric-label">최고 온도</span>
+          <span id="hud-tmax" class="metric-val">25.0 °C</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">평균 온도</span>
+          <span id="hud-tavg" class="metric-val">25.0 °C</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">흡수 전력</span>
+          <span id="hud-pabs" class="metric-val">0.0 W</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">효율</span>
+          <span id="hud-eff" class="metric-val">0.0 %</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">성능</span>
+          <span id="hud-fps" class="metric-val">-- FPS</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-mode" class="tool-btn" title="초보자 모드와 전문가 모드 전환">초보자 모드</button>
+        <button id="btn-theme" class="tool-btn" title="다크 모드와 라이트 모드 전환">라이트 모드</button>
+        <button id="btn-panel" class="tool-btn mobile-only" title="제어 패널 열기/닫기">제어판</button>
+      </div>
+    </header>
+
+    <!-- 메인 3D 실험 공간 -->
+    <main class="workspace">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <canvas id="sim-canvas"></canvas>
+        <div id="mirage-overlay" class="mirage-overlay" aria-hidden="true"></div>
+
+        <!-- 실험 제어 플로팅 바 -->
+        <div class="transport-bar">
+          <button id="btn-start" class="primary-btn" title="유도가열 실험 시작">실험 시작</button>
+          <button id="btn-pause" class="tool-btn" title="시뮬레이션 일시정지 및 재개">일시정지</button>
+          <button id="btn-poweroff" class="warn-btn" title="전원 차단 (자연 냉각 시작)">전원 차단</button>
+          <button id="btn-reset" class="tool-btn" title="실험 상태 초기화">초기화</button>
+          <button id="btn-autorotate" class="tool-btn" title="자동 카메라 회전 토글">자동 회전</button>
+          <button id="btn-screenshot" class="tool-btn" title="현재 3D 화면 저장">스크린샷</button>
+          <button id="btn-csv" class="tool-btn" title="측정 데이터 CSV 다운로드">CSV 저장</button>
+        </div>
+
+        <!-- 하단 실시간 그래프 & 비교 패널 -->
+        <section class="analytics-drawer" id="analytics-drawer">
+          <div class="drawer-tabs">
+            <button class="tab-btn active" data-tab="graphs">실시간 그래프</button>
+            <button class="tab-btn" data-tab="compare">재질 비교</button>
+            <button class="tab-btn" data-tab="presets">프리셋 &amp; 저장</button>
+            <button class="tab-btn" data-tab="model">물리 모델 정보</button>
+          </div>
+
+          <div class="drawer-body">
+            <div id="tab-graphs" class="tab-pane active">
+              <div class="chart-selector">
+                <label for="chart-metric">표시 항목:</label>
+                <select id="chart-metric">
+                  <option value="temp">온도 (최고 / 평균 / 최저, °C)</option>
+                  <option value="power">전력 (입력 / 흡수 / 냉각손실, W)</option>
+                  <option value="energy">누적 소비 에너지 (J)</option>
+                  <option value="efficiency">가열 효율 (%)</option>
+                  <option value="bfield">자기장 세기 (mT)</option>
+                  <option value="rate">가열/냉각 속도 (°C/s)</option>
+                </select>
+                <span id="chart-legend" class="chart-legend"></span>
+              </div>
+              <canvas id="chart-canvas" width="900" height="170"></canvas>
+            </div>
+
+            <div id="tab-compare" class="tab-pane">
+              <div class="compare-toolbar">
+                <button id="btn-record-run" class="tool-btn">현재 재질 스냅샷 기록</button>
+                <button id="btn-clear-runs" class="tool-btn">기록 지우기</button>
+              </div>
+              <div class="table-scroll">
+                <table id="compare-table">
+                  <thead>
+                    <tr>
+                      <th>재질</th>
+                      <th>최고온도</th>
+                      <th>평균온도</th>
+                      <th>흡수전력</th>
+                      <th>표피깊이 δ</th>
+                      <th>퀴리온도</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="tab-presets" class="tab-pane">
+              <div class="preset-grid">
+                <button class="tool-btn preset-btn" data-preset="steel-curie">탄소강 퀴리점 돌파 (35 kHz)</button>
+                <button class="tool-btn preset-btn" data-preset="copper-hf">구리 고주파 가열 (120 kHz)</button>
+                <button class="tool-btn preset-btn" data-preset="graphite-crucible">흑연 도가니 가열 (60 kHz)</button>
+                <button class="tool-btn preset-btn" data-preset="ceramic-insulator">세라믹 비자성·절연 대조</button>
+              </div>
+              <div class="save-load-row">
+                <button id="btn-save-state" class="tool-btn">조건 저장 (JSON)</button>
+                <button id="btn-load-state" class="tool-btn">저장 조건 불러오기</button>
+              </div>
+            </div>
+
+            <div id="tab-model" class="tab-pane model-info">
+              <p><strong>전자기 유도 &amp; 표피 효과:</strong> 코일 전류 $I$, 권수 $N$, 반지름 $R$, 간격 $d$ 및 주파수 $f$로부터 실효 자기장 $B_{\text{rms}}$와 표피 깊이 $\delta = \sqrt{2/(\omega \mu_0 \mu_r \sigma)}$를 계산합니다.</p>
+              <p><strong>강자성 및 퀴리 온도:</strong> 철·탄소강 등 강자성체는 $T &lt; T_C$에서 높은 상대 투자율 $\mu_r$을 가지며, $T \ge T_C$에 접근하면 상자성 상태로 전이하며 $\mu_r \to 1$로 감소합니다.</p>
+              <p><strong>열전달:</strong> 원통형 시편 반경 방향 격자에 대해 열전도 $k(T)$, 강제/자연 대류 $h$, 흑체 열복사 $\varepsilon \sigma_{\text{SB}}(T^4 - T_{\text{amb}}^4)$를 수치 적분합니다.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 우측 실험 제어 패널 -->
+      <aside id="control-panel" class="control-panel">
+        <div class="panel-section">
+          <h2>가열 대상 및 코일</h2>
+          <div class="control-row">
+            <label for="sel-material">가열 대상 재질</label>
+            <select id="sel-material"></select>
+            <small class="help-text">재질의 전기전도도, 열전도도, 비열, 밀도, 퀴리 온도가 반영됩니다.</small>
+          </div>
+
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-voltage">입력 전압</label>
+              <span id="val-voltage" class="val-readout">120 V</span>
+            </div>
+            <input id="inp-voltage" type="range" min="10" max="480" step="5" value="120" />
+            <small class="help-text">전원 공급 전압입니다. 코일 임피던스 변화에 따라 전류와 연동됩니다.</small>
+          </div>
+
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-current">코일 전류 (RMS)</label>
+              <span id="val-current" class="val-readout">240 A</span>
+            </div>
+            <input id="inp-current" type="range" min="10" max="800" step="5" value="240" />
+            <small class="help-text">코일에 흐르는 교류 실효 전류입니다. 자기장 세기에 직접 영향을 줍니다.</small>
+          </div>
+
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-freq">교류 주파수</label>
+              <span id="val-freq" class="val-readout">50 kHz</span>
+            </div>
+            <input id="inp-freq" type="range" min="5" max="250" step="1" value="50" />
+            <small class="help-text">주파수가 높을수록 표피 깊이가 얇아지고 표면 유도 가열이 집중됩니다.</small>
+          </div>
+
+          <div class="control-row expert-only">
+            <div class="row-head">
+              <label for="inp-turns">코일 감은 횟수</label>
+              <span id="val-turns" class="val-readout">6 회</span>
+            </div>
+            <input id="inp-turns" type="range" min="2" max="14" step="1" value="6" />
+            <small class="help-text">솔레노이드 코일의 권수입니다.</small>
+          </div>
+
+          <div class="control-row expert-only">
+            <div class="row-head">
+              <label for="inp-radius">코일 반지름</label>
+              <span id="val-radius" class="val-readout">45 mm</span>
+            </div>
+            <input id="inp-radius" type="range" min="28" max="75" step="1" value="45" />
+            <small class="help-text">코일 중심축에서 튜브 중심까지의 반경입니다.</small>
+          </div>
+
+          <div class="control-row expert-only">
+            <div class="row-head">
+              <label for="inp-pitch">코일 간격</label>
+              <span id="val-pitch" class="val-readout">14 mm</span>
+            </div>
+            <input id="inp-pitch" type="range" min="8" max="28" step="1" value="14" />
+            <small class="help-text">인접한 코일 턴 간 중심 거리입니다.</small>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2>시편 배치 및 냉각 환경</h2>
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-size">가열 대상 크기 (직경)</label>
+              <span id="val-size" class="val-readout">36 mm</span>
+            </div>
+            <input id="inp-size" type="range" min="12" max="60" step="1" value="36" />
+            <small class="help-text">코일 내부 시편의 지름입니다. 열용량과 결합 효율이 변합니다.</small>
+          </div>
+
+          <div class="control-row expert-only">
+            <div class="row-head">
+              <label for="inp-pos">가열 대상 위치 (축 방향)</label>
+              <span id="val-pos" class="val-readout">0 mm</span>
+            </div>
+            <input id="inp-pos" type="range" min="-45" max="45" step="1" value="0" />
+            <small class="help-text">코일 중앙(0 mm) 기준 상하 위치입니다. 중앙에서 벗어날수록 자속이 약해집니다.</small>
+          </div>
+
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-ambient">주변 온도</label>
+              <span id="val-ambient" class="val-readout">25 °C</span>
+            </div>
+            <input id="inp-ambient" type="range" min="-10" max="80" step="1" value="25" />
+            <small class="help-text">실험실 주변 공기 온도입니다.</small>
+          </div>
+
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-cooling">냉각 강도</label>
+              <span id="val-cooling" class="val-readout">1.0x</span>
+            </div>
+            <input id="inp-cooling" type="range" min="0.2" max="4.0" step="0.1" value="1.0" />
+            <small class="help-text">공기 대류 및 냉각 기류 강도 배율입니다.</small>
+          </div>
+
+          <div class="control-row">
+            <div class="row-head">
+              <label for="inp-speed">시뮬레이션 시간 배속</label>
+              <span id="val-speed" class="val-readout">1.0x</span>
+            </div>
+            <input id="inp-speed" type="range" min="0.1" max="10.0" step="0.1" value="1.0" />
+            <small class="help-text">물리 시간 진행 속도입니다. 높은 배속에서도 수치 안정성을 유지합니다.</small>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2>과학적 시각화 레이어</h2>
+          <div id="vis-toggles" class="toggle-grid"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module">
+/**
+ * 재질 물성 데이터베이스 (SI 단위계 기반)
+ * sigma0: 기준 전기전도도 [S/m]
+ * k0: 기준 열전도도 [W/(m·K)]
+ * cp0: 기준 비열 [J/(kg·K)]
+ * rho: 밀도 [kg/m³]
+ * muR0: 기준 상대 투자율 (비자성체 ~ 1, 강자성체 > 1)
+ * curieTempC: 퀴리 온도 [°C] (해당 시 null)
+ * emissivity: 열복사 방사율 [0..1]
+ * baseColor: 3D 재질 기본 HEX 색상
+ * metalness / roughness: PBR 금속성 및 거칠기
+ * conductive: 유도 전류(와전류) 발생 여부
+ */
+export const MATERIALS = {
+  iron: {
+    id: 'iron',
+    name: '철 (Pure Fe)',
+    sigma0: 1.0e7,
+    k0: 80.2,
+    cp0: 449,
+    rho: 7874,
+    muR0: 250,
+    curieTempC: 770,
+    emissivity: 0.25,
+    baseColor: '#7b828c',
+    metalness: 0.9,
+    roughness: 0.34,
+    conductive: true
+  },
+  carbon_steel: {
+    id: 'carbon_steel',
+    name: '탄소강 (AISI 1045)',
+    sigma0: 5.9e6,
+    k0: 49.8,
+    cp0: 486,
+    rho: 7850,
+    muR0: 160,
+    curieTempC: 750,
+    emissivity: 0.32,
+    baseColor: '#666d78',
+    metalness: 0.88,
+    roughness: 0.38,
+    conductive: true
+  },
+  stainless_steel: {
+    id: 'stainless_steel',
+    name: '스테인리스강 (304)',
+    sigma0: 1.45e6,
+    k0: 16.2,
+    cp0: 500,
+    rho: 8000,
+    muR0: 1.05,
+    curieTempC: null,
+    emissivity: 0.35,
+    baseColor: '#b7c0ca',
+    metalness: 0.92,
+    roughness: 0.25,
+    conductive: true
+  },
+  copper: {
+    id: 'copper',
+    name: '구리 (OFHC Cu)',
+    sigma0: 5.96e7,
+    k0: 401.0,
+    cp0: 385,
+    rho: 8960,
+    muR0: 0.999994,
+    curieTempC: null,
+    emissivity: 0.08,
+    baseColor: '#d97742',
+    metalness: 0.96,
+    roughness: 0.18,
+    conductive: true
+  },
+  aluminum: {
+    id: 'aluminum',
+    name: '알루미늄 (6061)',
+    sigma0: 3.77e7,
+    k0: 167.0,
+    cp0: 896,
+    rho: 2700,
+    muR0: 1.000022,
+    curieTempC: null,
+    emissivity: 0.12,
+    baseColor: '#cfd6de',
+    metalness: 0.93,
+    roughness: 0.24,
+    conductive: true
+  },
+  titanium: {
+    id: 'titanium',
+    name: '티타늄 (Ti-6Al-4V)',
+    sigma0: 5.8e5,
+    k0: 6.7,
+    cp0: 526,
+    rho: 4430,
+    muR0: 1.00018,
+    curieTempC: null,
+    emissivity: 0.42,
+    baseColor: '#8d939e',
+    metalness: 0.86,
+    roughness: 0.36,
+    conductive: true
+  },
+  tungsten: {
+    id: 'tungsten',
+    name: '텅스텐 (W)',
+    sigma0: 1.82e7,
+    k0: 173.0,
+    cp0: 132,
+    rho: 19250,
+    muR0: 1.00007,
+    curieTempC: null,
+    emissivity: 0.28,
+    baseColor: '#6d7480',
+    metalness: 0.95,
+    roughness: 0.27,
+    conductive: true
+  },
+  graphite: {
+    id: 'graphite',
+    name: '흑연 (Graphite)',
+    sigma0: 1.0e5,
+    k0: 120.0,
+    cp0: 710,
+    rho: 1750,
+    muR0: 0.9998,
+    curieTempC: null,
+    emissivity: 0.82,
+    baseColor: '#2f343b',
+    metalness: 0.25,
+    roughness: 0.65,
+    conductive: true
+  },
+  glass: {
+    id: 'glass',
+    name: '유리 (Borosilicate)',
+    sigma0: 1.0e-12,
+    k0: 1.14,
+    cp0: 830,
+    rho: 2230,
+    muR0: 1.0,
+    curieTempC: null,
+    emissivity: 0.9,
+    baseColor: '#9ad0e5',
+    metalness: 0.05,
+    roughness: 0.08,
+    conductive: false
+  },
+  ceramic: {
+    id: 'ceramic',
+    name: '세라믹 (Alumina Al2O3)',
+    sigma0: 1.0e-13,
+    k0: 30.0,
+    cp0: 780,
+    rho: 3950,
+    muR0: 1.0,
+    curieTempC: null,
+    emissivity: 0.78,
+    baseColor: '#d9d2c5',
+    metalness: 0.04,
+    roughness: 0.45,
+    conductive: false
+  }
+};
+
+/**
+ * 온도(°C)에 따른 유효 물성 계산
+ */
+export function getEffectiveProperties(mat, tempC) {
+  const deltaT = Math.max(0, tempC - 20);
+
+  // 온도가 오르면 금속 전기전도도는 감소 (흑연·반도체성 물질은 소폭 증가로 모델링)
+  const sigma = mat.conductive
+    ? mat.id === 'graphite'
+      ? mat.sigma0 * (1 + 0.00025 * deltaT)
+      : Math.max(1e4, mat.sigma0 / (1 + 0.0038 * deltaT))
+    : mat.sigma0;
+
+  // 열전도도 온도 의존성
+  const k = Math.max(0.5, mat.k0 * (1 - 0.0002 * deltaT));
+
+  // 비열 온도 의존성 (Dulong-Petit 및 고온 상승 반영)
+  const cp = mat.cp0 * (1 + 0.00028 * deltaT);
+
+  // 강자성체 상대 투자율 및 퀴리 온도 전이
+  let muR = mat.muR0;
+  if (mat.curieTempC !== null && mat.muR0 > 1.5) {
+    const tc = mat.curieTempC;
+    if (tempC >= tc) {
+      muR = 1.0;
+    } else {
+      // 퀴리 온도 근처에서 급격히 감쇠하는 매끄러운 전이 함수
+      const ratio = Math.max(0, (tc - tempC) / (tc - 20));
+      const transition = Math.pow(ratio, 0.35);
+      muR = 1.0 + (mat.muR0 - 1.0) * transition;
+    }
+  }
+
+  return { sigma, k, cp, rho: mat.rho, muR, emissivity: mat.emissivity };
+}
+
+
+const MU0 = 4 * Math.PI * 1e-7; // 진공 투자율 [H/m]
+const SIGMA_SB = 5.670374419e-8; // 슈테판-볼츠만 상수 [W/(m²·K⁴)]
+const NUM_SHELLS = 10; // 반경 방향 열전도 쉘 개수 (중심 -> 표면)
+
+export class InductionPhysicsEngine {
+  constructor() {
+    this.params = {
+      materialId: 'carbon_steel',
+      voltage: 120,       // [V]
+      current: 240,       // [A RMS]
+      frequencyKHz: 50,   // [kHz]
+      turns: 6,           // [회]
+      coilRadiusMm: 45,   // [mm]
+      coilPitchMm: 14,    // [mm]
+      targetDiamMm: 36,   // [mm]
+      targetPosMm: 0,     // [mm]
+      ambientTempC: 25,   // [°C]
+      coolingFactor: 1.0, // [배율]
+      timeScale: 1.0      // [배속]
+    };
+
+    this.running = false;
+    this.paused = false;
+    this.powerOn = false;
+    this.simTime = 0;       // [s]
+    this.phase = 0;         // AC 위상 [rad]
+
+    // 시편 높이 고정값 [m] (60 mm)
+    this.targetHeightM = 0.06;
+
+    // 반경 방향 온도 배열 (0: 중심, NUM_SHELLS - 1: 외곽 표면) [°C]
+    this.shells = new Float64Array(NUM_SHELLS);
+    this.prevAvgTempC = this.params.ambientTempC;
+
+    // 전력 및 에너지 누적치
+    this.inputPowerW = 0;
+    this.absorbedPowerW = 0;
+    this.coolingLossW = 0;
+    this.cumulativeEnergyJ = 0;
+    this.heatingEfficiencyPct = 0;
+    this.bFieldTesla = 0;
+    this.skinDepthMm = Infinity;
+    this.heatingRateCs = 0;
+
+    this.reset(this.params.ambientTempC);
+  }
+
+  reset(ambientTempC = this.params.ambientTempC) {
+    this.running = false;
+    this.paused = false;
+    this.powerOn = false;
+    this.simTime = 0;
+    this.phase = 0;
+    this.shells.fill(ambientTempC);
+    this.prevAvgTempC = ambientTempC;
+    this.cumulativeEnergyJ = 0;
+    this.heatingRateCs = 0;
+    this.recomputeInstantaneous(0.016);
+  }
+
+  startExperiment() {
+    this.running = true;
+    this.paused = false;
+    this.powerOn = true;
+  }
+
+  togglePause() {
+    if (!this.running && !this.paused) return;
+    this.paused = !this.paused;
+  }
+
+  cutPower() {
+    // 전원을 차단해도 열전도·대류·복사에 의해 점차 냉각됨
+    this.powerOn = false;
+  }
+
+  /**
+   * 전압과 전류의 상호 연관성을 유지하며 파라미터 갱신
+   */
+  setParam(key, rawValue) {
+    const val = typeof rawValue === 'string' ? rawValue : Number(rawValue);
+    this.params[key] = val;
+
+    if (key === 'voltage') {
+      // 코일 임피던스 기준 권고 전류와 연동 (사용자 직접 전류 조작과 조화)
+      const zCoil = this.estimateCoilImpedance();
+      const coupledCurrent = Math.min(800, Math.max(10, Math.round((val / zCoil) * 18)));
+      this.params.current = coupledCurrent;
+    } else if (key === 'current') {
+      const zCoil = this.estimateCoilImpedance();
+      const coupledVoltage = Math.min(480, Math.max(10, Math.round((val / 18) * zCoil)));
+      this.params.voltage = coupledVoltage;
+    } else if (key === 'ambientTempC' && !this.running && this.simTime === 0) {
+      this.shells.fill(val);
+      this.prevAvgTempC = val;
+    }
+
+    this.recomputeInstantaneous(0.016);
+  }
+
+  estimateCoilImpedance() {
+    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
+    const rM = this.params.coilRadiusMm * 1e-3;
+    const lenM = Math.max(0.01, this.params.turns * this.params.coilPitchMm * 1e-3);
+    const lHenry = (MU0 * this.params.turns * this.params.turns * Math.PI * rM * rM) / lenM;
+    return Math.max(0.4, omega * lHenry * 0.25);
+  }
+
+  getStats() {
+    let tMax = -Infinity;
+    let tMin = Infinity;
+    let tSum = 0;
+    for (let i = 0; i < NUM_SHELLS; i++) {
+      const t = this.shells[i];
+      if (t > tMax) tMax = t;
+      if (t < tMin) tMin = t;
+      tSum += t;
+    }
+    const tAvg = tSum / NUM_SHELLS;
+
+    return {
+      simTime: this.simTime,
+      phase: this.phase,
+      powerOn: this.powerOn,
+      running: this.running && !this.paused,
+      tMax,
+      tAvg,
+      tMin,
+      shells: Array.from(this.shells),
+      inputPowerW: this.inputPowerW,
+      absorbedPowerW: this.absorbedPowerW,
+      coolingLossW: this.coolingLossW,
+      cumulativeEnergyJ: this.cumulativeEnergyJ,
+      heatingEfficiencyPct: this.heatingEfficiencyPct,
+      bFieldTesla: this.bFieldTesla,
+      bFieldMt: this.bFieldTesla * 1e3,
+      skinDepthMm: this.skinDepthMm,
+      heatingRateCs: this.heatingRateCs,
+      material: MATERIALS[this.params.materialId]
+    };
+  }
+
+  /**
+   * 물리 시간 dtSec 진행 (내부 서브스텝으로 수치 안정성 확보)
+   */
+  step(realDtSec) {
+    if (!this.running || this.paused) {
+      this.recomputeInstantaneous(Math.max(0.001, realDtSec));
+      return;
+    }
+
+    const totalSimDt = Math.min(0.25, Math.max(0, realDtSec)) * this.params.timeScale;
+    if (totalSimDt <= 0) return;
+
+    // 서브스텝 분할 (최대 2 ms 간격으로 열전도 명시적 적분 안정화)
+    const maxSubDt = 0.002;
+    const subSteps = Math.max(1, Math.min(120, Math.ceil(totalSimDt / maxSubDt)));
+    const dt = totalSimDt / subSteps;
+
+    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
+
+    for (let s = 0; s < subSteps; s++) {
+      this.simTime += dt;
+      if (this.powerOn) {
+        this.phase = (this.phase + omega * dt) % (2 * Math.PI);
+      }
+      this.advanceSubstep(dt);
+    }
+
+    this.heatingRateCs = (this.getStats().tAvg - this.prevAvgTempC) / Math.max(1e-6, totalSimDt);
+    this.prevAvgTempC = this.getStats().tAvg;
+  }
+
+  advanceSubstep(dt) {
+    const mat = MATERIALS[this.params.materialId];
+    const statsBefore = this.getStats();
+    const props = getEffectiveProperties(mat, statsBefore.tAvg);
+
+    const coilRadiusM = this.params.coilRadiusMm * 1e-3;
+    const targetRadiusM = (this.params.targetDiamMm * 0.5) * 1e-3;
+    const coilLenM = Math.max(0.012, this.params.turns * this.params.coilPitchMm * 1e-3);
+    const offsetM = Math.abs(this.params.targetPosMm) * 1e-3;
+
+    // 축 이탈에 따른 자속 결합 감소 계수
+    const axialCoupling = Math.exp(-Math.pow(offsetM / (coilLenM * 0.75 + 0.015), 2));
+    // 직경 결합 계수 (코일 내경 이내일 때 효율 높음)
+    const radialRatio = Math.min(1.15, targetRadiusM / Math.max(0.008, coilRadiusM));
+    const radialCoupling = Math.pow(Math.max(0.1, radialRatio), 1.4) * (targetRadiusM < coilRadiusM ? 1.0 : 0.65);
+
+    const activeCurrent = this.powerOn ? this.params.current : 0;
+    const bSolenoid = (MU0 * this.params.turns * activeCurrent) / Math.sqrt(coilLenM * coilLenM + 4 * coilRadiusM * coilRadiusM);
+    const bEff = bSolenoid * axialCoupling;
+    this.bFieldTesla = bEff;
+
+    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
+    const muEff = MU0 * props.muR;
+    const skinDepthM = mat.conductive
+      ? Math.sqrt((2 * Math.min(1, props.muR > 1 ? 1 : 1)) / Math.max(1e-6, omega * muEff * props.sigma))
+      : Infinity;
+    this.skinDepthMm = Number.isFinite(skinDepthM) ? skinDepthM * 1e3 : Infinity;
+
+    // 유도 와전류 발열 계산 (비전도성 유리·세라믹은 와전류 발열 0)
+    let totalJoulePowerW = 0;
+    const shellHeatW = new Float64Array(NUM_SHELLS);
+
+    const volumeM3 = Math.PI * targetRadiusM * targetRadiusM * this.targetHeightM;
+    const dr = targetRadiusM / NUM_SHELLS;
+
+    if (this.powerOn && mat.conductive && activeCurrent > 0) {
+      // 페러데이 유도 기전력 및 렌츠 반작용을 반영한 유효 체적 흡수 전력 모델
+      const skinFactor = skinDepthM < targetRadiusM
+        ? Math.min(1.0, (2 * skinDepthM) / targetRadiusM)
+        : 1.0;
+
+      // 자기장 변화율(dB/dt ~ omega * B) 기반 와전류 밀도 스케일링
+      const eddyFactor = (omega * omega * bEff * bEff * props.sigma * targetRadiusM * targetRadiusM) / 18.0;
+      const rawAbsorbedW = Math.max(0, eddyFactor * volumeM3 * axialCoupling * radialCoupling * (0.35 + 0.65 * skinFactor));
+
+      // 입력 전력은 공급 전압·전류와 코일 손실 및 시편 흡수 전력의 합으로 모델링
+      const coilOhmicLossW = 0.015 * activeCurrent * activeCurrent * (this.params.turns / 6);
+      this.inputPowerW = Math.max(rawAbsorbedW + coilOhmicLossW, this.params.voltage * activeCurrent * 0.04);
+      totalJoulePowerW = Math.min(rawAbsorbedW, this.inputPowerW * 0.88);
+      this.absorbedPowerW = totalJoulePowerW;
+
+      // 표피 효과에 따른 반경 방향 발열 가중치 (외곽 쉘일수록 발열 집중)
+      let weightSum = 0;
+      const weights = new Float64Array(NUM_SHELLS);
+      for (let i = 0; i < NUM_SHELLS; i++) {
+        const rFromSurface = Math.max(0, (NUM_SHELLS - 1 - i + 0.5) * dr);
+        const depthRatio = Number.isFinite(skinDepthM) && skinDepthM > 1e-6 ? rFromSurface / skinDepthM : 0;
+        const w = Math.exp(-Math.min(8, depthRatio * 1.45)) * (0.4 + 0.6 * ((i + 0.5) / NUM_SHELLS));
+        weights[i] = w;
+        weightSum += w;
+      }
+      for (let i = 0; i < NUM_SHELLS; i++) {
+        shellHeatW[i] = totalJoulePowerW * (weights[i] / Math.max(1e-9, weightSum));
+      }
+    } else {
+      this.absorbedPowerW = 0;
+      this.inputPowerW = this.powerOn ? this.params.voltage * activeCurrent * 0.02 : 0;
+    }
+
+    // 열전도 + 대류 + 열복사 수치 적분
+    const shellMassKg = (props.rho * volumeM3) / NUM_SHELLS;
+    const hConv = (12.0 + 18.0 * (this.params.coolingFactor - 1.0)) * Math.max(0.2, this.params.coolingFactor);
+    const ambientK = this.params.ambientTempC + 273.15;
+    const surfaceAreaM2 = 2 * Math.PI * targetRadiusM * this.targetHeightM + Math.PI * targetRadiusM * targetRadiusM;
+
+    const nextShells = new Float64Array(NUM_SHELLS);
+    let coolingLossSumW = 0;
+
+    for (let i = 0; i < NUM_SHELLS; i++) {
+      const tCurr = this.shells[i];
+      const dT = (shellHeatW[i] / Math.max(1e-6, shellMassKg * props.cp)) * dt;
+      nextShells[i] = tCurr + dT;
+    }
+
+    // 인접 쉘 간 열전도 (Fourier 열전도)
+    for (let i = 0; i < NUM_SHELLS - 1; i++) {
+      const rInterface = (i + 1) * dr;
+      const areaInterface = 2 * Math.PI * rInterface * this.targetHeightM;
+      const qCondW = props.k * areaInterface * ((nextShells[i + 1] - nextShells[i]) / Math.max(1e-5, dr));
+      const dTCond = (qCondW / Math.max(1e-6, shellMassKg * props.cp)) * dt;
+      nextShells[i] += dTCond;
+      nextShells[i + 1] -= dTCond;
+    }
+
+    // 최외곽 쉘(i = NUM_SHELLS - 1) 표면 대류 및 흑체 열복사 냉각
+    const surfIdx = NUM_SHELLS - 1;
+    const tSurfC = nextShells[surfIdx];
+    const tSurfK = tSurfC + 273.15;
+
+    const qConvW = hConv * surfaceAreaM2 * (tSurfC - this.params.ambientTempC);
+    const qRadW = props.emissivity * SIGMA_SB * surfaceAreaM2 * (Math.pow(tSurfK, 4) - Math.pow(ambientK, 4));
+    const qCoolTotalW = qConvW + qRadW;
+    coolingLossSumW = qCoolTotalW;
+
+    const dTCool = (qCoolTotalW / Math.max(1e-6, shellMassKg * props.cp)) * dt;
+    nextShells[surfIdx] = Math.max(-50, tSurfC - dTCool);
+
+    // 물리 하한(주변 온도 이하로의 자발적 과냉각 방지)
+    for (let i = 0; i < NUM_SHELLS; i++) {
+      if (nextShells[i] < this.params.ambientTempC && qCoolTotalW >= 0) {
+        nextShells[i] = Math.max(this.params.ambientTempC, nextShells[i]);
+      }
+    }
+
+    this.shells.set(nextShells);
+    this.coolingLossW = coolingLossSumW;
+    this.cumulativeEnergyJ += this.inputPowerW * dt;
+    this.heatingEfficiencyPct = this.inputPowerW > 0.1
+      ? Math.min(100, Math.max(0, (this.absorbedPowerW / this.inputPowerW) * 100))
+      : 0;
+  }
+
+  recomputeInstantaneous(dt) {
+    const mat = MATERIALS[this.params.materialId];
+    const props = getEffectiveProperties(mat, this.getStats().tAvg);
+    const coilRadiusM = this.params.coilRadiusMm * 1e-3;
+    const coilLenM = Math.max(0.012, this.params.turns * this.params.coilPitchMm * 1e-3);
+    const offsetM = Math.abs(this.params.targetPosMm) * 1e-3;
+    const axialCoupling = Math.exp(-Math.pow(offsetM / (coilLenM * 0.75 + 0.015), 2));
+    const activeCurrent = this.powerOn ? this.params.current : 0;
+
+    this.bFieldTesla = ((MU0 * this.params.turns * activeCurrent) / Math.sqrt(coilLenM * coilLenM + 4 * coilRadiusM * coilRadiusM)) * axialCoupling;
+    const omega = 2 * Math.PI * this.params.frequencyKHz * 1e3;
+    this.skinDepthMm = mat.conductive
+      ? (Math.sqrt(2 / Math.max(1e-6, omega * MU0 * props.muR * props.sigma)) * 1e3)
+      : Infinity;
+
+    if (!this.powerOn) {
+      this.inputPowerW = 0;
+      this.absorbedPowerW = 0;
+    }
+    this.heatingEfficiencyPct = this.inputPowerW > 0.1
+      ? Math.min(100, Math.max(0, (this.absorbedPowerW / this.inputPowerW) * 100))
+      : 0;
+  }
+}
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+export const VIS_LAYERS = [
+  { id: 'fieldLines', label: '3D 자기장 선', defaultOn: true },
+  { id: 'fieldStrength', label: '자기장 세기 분포', defaultOn: false },
+  { id: 'eddyCurrents', label: '와전류 흐름', defaultOn: true },
+  { id: 'tempDistribution', label: '금속 내부 온도 분포', defaultOn: true },
+  { id: 'heatFlow', label: '열전도 방향', defaultOn: false },
+  { id: 'crossSection', label: '단면 관찰', defaultOn: false },
+  { id: 'thermalCam', label: '열화상 카메라 모드', defaultOn: false },
+  { id: 'xrayMode', label: '투명 관찰 모드', defaultOn: false },
+  { id: 'skinEffect', label: '표피 효과 시각화', defaultOn: false },
+  { id: 'emVectors', label: '전자기장 벡터', defaultOn: false },
+  { id: 'tempProbes', label: '온도 측정 지점', defaultOn: true }
+];
+
+function createBrushedMetalTexture(baseHex = '#b87333') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y++) {
+    const delta = Math.sin(y * 1.9) * 10 + (Math.random() - 0.5) * 14;
+    ctx.fillStyle = delta > 0 ? `rgba(255,255,255,${delta / 180})` : `rgba(0,0,0,${-delta / 180})`;
+    ctx.fillRect(0, y, 256, 1);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 6);
+  return tex;
+}
+
+function createProbeSprite(label) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 180;
+  canvas.height = 56;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(12, 16, 23, 0.82)';
+  ctx.fillRect(2, 2, 176, 52);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(2, 2, 176, 52);
+  ctx.fillStyle = '#e6edf7';
+  ctx.font = '600 18px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 90, 28);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.34, 0.105, 1);
+  return { sprite, canvas, ctx, tex };
+}
+
+export class InductionScene {
+  constructor(canvas, mirageEl) {
+    this.canvas = canvas;
+    this.mirageEl = mirageEl;
+
+    this.vis = {};
+    VIS_LAYERS.forEach((l) => {
+      this.vis[l.id] = l.defaultOn;
+    });
+
+    this.autoRotate = false;
+    this.adaptiveScale = 1.0;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#0c1017');
+
+    // PMREM 환경 반사 조명
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = envTex;
+    this.scene.environmentIntensity = 0.7;
+
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.01, 40);
+    this.camera.position.set(0.62, 0.42, 0.78);
+
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+    this.controls.target.set(0, 0.22, 0);
+
+    // 조명 설정
+    const hemi = new THREE.HemisphereLight('#dce8ff', '#1e2636', 0.65);
+    this.scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight('#fff4e0', 2.2);
+    keyLight.position.set(1.4, 2.4, 1.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    this.scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#60a5fa', 0.85);
+    rimLight.position.set(-1.6, 1.1, -1.2);
+    this.scene.add(rimLight);
+
+    // 후처리 Bloom (고온 발광 및 자기장 선 강조)
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.renderPass);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 500), 0.38, 0.5, 0.82);
+    this.composer.addPass(this.bloomPass);
+
+    // 실험대 베이스
+    const benchGeo = new THREE.CylinderGeometry(0.95, 1.0, 0.05, 64);
+    const benchMat = new THREE.MeshStandardMaterial({
+      color: '#1b2330',
+      metalness: 0.4,
+      roughness: 0.55
+    });
+    const bench = new THREE.Mesh(benchGeo, benchMat);
+    bench.position.set(0, -0.025, 0);
+    bench.receiveShadow = true;
+    this.scene.add(bench);
+
+    // 세라믹 받침대
+    const standMat = new THREE.MeshStandardMaterial({ color: '#2b3545', roughness: 0.5, metalness: 0.2 });
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.08, 48), standMat);
+    stand.position.set(0, 0.04, 0);
+    stand.castShadow = true;
+    stand.receiveShadow = true;
+    this.scene.add(stand);
+
+    // 구리 코일 그룹
+    this.coilGroup = new THREE.Group();
+    this.coilGroup.position.set(0, 0.24, 0);
+    this.scene.add(this.coilGroup);
+    this.coilTex = createBrushedMetalTexture('#d97742');
+    this.coilMat = new THREE.MeshStandardMaterial({
+      color: '#e07a43',
+      map: this.coilTex,
+      roughnessMap: this.coilTex,
+      metalness: 0.94,
+      roughness: 0.22
+    });
+
+    // 시편(가열 대상) 메쉬
+    this.targetTex = createBrushedMetalTexture('#8d95a0');
+    this.targetMat = new THREE.MeshStandardMaterial({
+      color: '#8d95a0',
+      map: this.targetTex,
+      roughnessMap: this.targetTex,
+      metalness: 0.88,
+      roughness: 0.3,
+      emissive: new THREE.Color('#ff5500'),
+      emissiveIntensity: 0
+    });
+    this.targetGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.06, 64, 1, false);
+    this.targetMesh = new THREE.Mesh(this.targetGeo, this.targetMat);
+    this.targetMesh.position.set(0, 0.24, 0);
+    this.targetMesh.castShadow = true;
+    this.targetMesh.receiveShadow = true;
+    this.scene.add(this.targetMesh);
+
+    // 단면 관찰용 내부 코어 & 표피 쉘
+    this.innerCoreMat = new THREE.MeshBasicMaterial({ color: '#3b82f6' });
+    this.innerCoreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.058, 48), this.innerCoreMat);
+    this.innerCoreMesh.position.copy(this.targetMesh.position);
+    this.innerCoreMesh.visible = false;
+    this.scene.add(this.innerCoreMesh);
+
+    this.skinShellMat = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      transparent: true,
+      opacity: 0.32,
+      wireframe: false
+    });
+    this.skinShellMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.061, 48, 1, true), this.skinShellMat);
+    this.skinShellMesh.position.copy(this.targetMesh.position);
+    this.skinShellMesh.visible = false;
+    this.scene.add(this.skinShellMesh);
+
+    // 과학적 시각화 그룹들
+    this.fieldLinesGroup = new THREE.Group();
+    this.eddyGroup = new THREE.Group();
+    this.heatFlowGroup = new THREE.Group();
+    this.emVectorsGroup = new THREE.Group();
+    this.fieldFieldMesh = this.createFieldStrengthVolume();
+
+    this.scene.add(
+      this.fieldLinesGroup,
+      this.eddyGroup,
+      this.heatFlowGroup,
+      this.emVectorsGroup,
+      this.fieldFieldMesh
+    );
+
+    this.buildVisualHelpers();
+
+    // 온도 측정 프로브 스프라이트
+    this.probeSurf = createProbeSprite('표면 25.0°C');
+    this.probeCore = createProbeSprite('중심 25.0°C');
+    this.probeSurf.sprite.position.set(0.09, 0.31, 0.04);
+    this.probeCore.sprite.position.set(-0.11, 0.17, 0.04);
+    this.scene.add(this.probeSurf.sprite, this.probeCore.sprite);
+
+    this.lastCoilKey = '';
+    this.resize();
+  }
+
+  createFieldStrengthVolume() {
+    const geo = new THREE.CylinderGeometry(0.065, 0.065, 0.14, 36, 1, true);
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#22d3ee',
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, 0.24, 0);
+    mesh.visible = false;
+    return mesh;
+  }
+
+  buildVisualHelpers() {
+    // 3D 자기장 선 (솔레노이드 루프 6개)
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const pts = [];
+      for (let t = 0; t <= 48; t++) {
+        const u = (t / 48) * Math.PI * 2;
+        const r = 0.075 + 0.045 * Math.sin(u);
+        const y = 0.11 * Math.cos(u);
+        const x = Math.cos(angle) * r;
+        const z = Math.sin(angle) * r;
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts, true);
+      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.0018, 8, true);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.55
+      });
+      const lineMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      this.fieldLinesGroup.add(lineMesh);
+    }
+
+    // 와전류 링(시편 둘레 유도 전류)
+    for (let k = -1; k <= 1; k++) {
+      const ringGeo = new THREE.TorusGeometry(0.021, 0.0014, 12, 48);
+      ringGeo.rotateX(Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: '#facc15',
+        transparent: true,
+        opacity: 0.85
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.y = k * 0.015;
+      this.eddyGroup.add(ring);
+    }
+
+    // 열전도 방향 화살표 (방사 방향)
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)).normalize();
+      const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), 0.032, 0xf97316, 0.008, 0.006);
+      this.heatFlowGroup.add(arrow);
+    }
+
+    // 전자기장 벡터(B & E)
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const pos = new THREE.Vector3(Math.cos(ang) * 0.055, 0, Math.sin(ang) * 0.055);
+      const dir = new THREE.Vector3(0, 1, 0);
+      const arrow = new THREE.ArrowHelper(dir, pos, 0.04, 0xa855f7, 0.01, 0.007);
+      this.emVectorsGroup.add(arrow);
+    }
+  }
+
+  rebuildCoilIfNeeded(params) {
+    const key = `${params.turns}-${params.coilRadiusMm}-${params.coilPitchMm}`;
+    if (key === this.lastCoilKey) return;
+    this.lastCoilKey = key;
+
+    while (this.coilGroup.children.length > 0) {
+      const child = this.coilGroup.children[0];
+      child.geometry.dispose();
+      this.coilGroup.remove(child);
+    }
+
+    const r = params.coilRadiusMm * 0.0012;
+    const pitch = params.coilPitchMm * 0.0012;
+    const turns = params.turns;
+    const totalH = turns * pitch;
+    const points = [];
+    const samples = turns * 28;
+
+    for (let i = 0; i <= samples; i++) {
+      const frac = i / samples;
+      const theta = frac * turns * Math.PI * 2;
+      const y = -totalH * 0.5 + frac * totalH;
+      points.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
+    }
+
+    const curve = new THREE.CatmullRomCurve3(points);
+    const tubeGeo = new THREE.TubeGeometry(curve, Math.max(64, turns * 32), 0.0055, 20, false);
+    const coilMesh = new THREE.Mesh(tubeGeo, this.coilMat);
+    coilMesh.castShadow = true;
+    coilMesh.receiveShadow = true;
+    this.coilGroup.add(coilMesh);
+  }
+
+  setTheme(theme) {
+    const isLight = theme === 'light';
+    this.scene.background = new THREE.Color(isLight ? '#dce4ee' : '#0c1017');
+    this.renderer.toneMappingExposure = isLight ? 1.0 : 1.05;
+  }
+
+  setAdaptiveQuality(fps) {
+    if (fps < 28 && this.adaptiveScale > 0.65) {
+      this.adaptiveScale = Math.max(0.65, this.adaptiveScale - 0.1);
+      this.bloomPass.enabled = false;
+      this.resize();
+    } else if (fps >= 52 && this.adaptiveScale < 1.0) {
+      this.adaptiveScale = Math.min(1.0, this.adaptiveScale + 0.05);
+      this.bloomPass.enabled = true;
+      this.resize();
+    }
+  }
+
+  update(engine, stats) {
+    const p = engine.params;
+    this.rebuildCoilIfNeeded(p);
+
+    // 시편 기하 및 위치 갱신
+    const radiusScene = (p.targetDiamMm * 0.5) * 0.0012;
+    const yBase = 0.24 + p.targetPosMm * 0.0012;
+    this.targetMesh.scale.set(radiusScene / 0.018, 1, radiusScene / 0.018);
+    this.targetMesh.position.y = yBase;
+
+    // 온도 기반 흑체 발광 색상 및 세기 (약 450°C 이상부터 가시 발광 증가)
+    const heatNorm = Math.max(0, Math.min(1, (stats.tMax - 350) / 850));
+    if (this.vis.thermalCam) {
+      const tNorm = Math.max(0, Math.min(1, (stats.tAvg - 20) / 900));
+      this.targetMat.color.setHSL((1 - tNorm) * 0.66, 0.95, 0.52);
+      this.targetMat.emissive.setHSL((1 - tNorm) * 0.66, 0.95, 0.25);
+      this.targetMat.emissiveIntensity = 0.45;
+    } else {
+      this.targetMat.color.set(stats.material.baseColor);
+      this.targetMat.metalness = stats.material.conductive ? stats.material.metalness : 0.05;
+      this.targetMat.roughness = stats.material.roughness;
+      this.targetMat.emissive.setRGB(1.0, 0.28 + 0.42 * heatNorm, 0.05 * heatNorm);
+      this.targetMat.emissiveIntensity = heatNorm * heatNorm * 2.2;
+    }
+
+    // 투명 관찰 모드 & 단면 관찰
+    this.targetMat.transparent = Boolean(this.vis.xrayMode || this.vis.crossSection);
+    this.targetMat.opacity = this.vis.xrayMode ? 0.34 : this.vis.crossSection ? 0.45 : 1.0;
+
+    this.innerCoreMesh.visible = Boolean(this.vis.crossSection || this.vis.tempDistribution);
+    this.innerCoreMesh.position.y = yBase;
+    this.innerCoreMesh.scale.set(radiusScene / 0.018, 1, radiusScene / 0.018);
+    const coreNorm = Math.max(0, Math.min(1, (stats.tMin - 20) / 900));
+    this.innerCoreMat.color.setHSL(0.62 - coreNorm * 0.62, 0.9, 0.5);
+
+    // 표피 효과 시각화
+    this.skinShellMesh.visible = Boolean(this.vis.skinEffect && Number.isFinite(stats.skinDepthMm));
+    if (this.skinShellMesh.visible) {
+      const skinThickScene = Math.min(radiusScene * 0.85, Math.max(0.0012, stats.skinDepthMm * 0.0012));
+      this.skinShellMesh.position.y = yBase;
+      this.skinShellMesh.scale.set(radiusScene / 0.018, 1, radiusScene / 0.018);
+      this.skinShellMat.opacity = Math.min(0.65, 0.18 + (skinThickScene / radiusScene) * 0.5);
+    }
+
+    // 3D 자기장 선 및 세기
+    const fieldActive = stats.powerOn && stats.bFieldMt > 0.05;
+    this.fieldLinesGroup.visible = Boolean(this.vis.fieldLines);
+    const polarSign = Math.cos(stats.phase) >= 0 ? 1 : -1;
+    this.fieldLinesGroup.scale.set(1, polarSign * (0.92 + 0.08 * Math.abs(Math.cos(stats.phase))), 1);
+    this.fieldLinesGroup.children.forEach((mesh) => {
+      mesh.material.opacity = fieldActive ? Math.min(0.85, 0.25 + stats.bFieldMt / 60) : 0.12;
+    });
+
+    this.fieldFieldMesh.visible = Boolean(this.vis.fieldStrength);
+    this.fieldFieldMesh.material.opacity = fieldActive ? Math.min(0.32, 0.05 + stats.bFieldMt / 120) : 0.03;
+
+    // 와전류 흐름 (렌츠 법칙 반영: 코일 자속 변화 반대 방향)
+    this.eddyGroup.visible = Boolean(this.vis.eddyCurrents && stats.material.conductive);
+    this.eddyGroup.position.y = yBase;
+    const eddyDir = -Math.sin(stats.phase) >= 0 ? 1 : -1;
+    const eddySpeed = fieldActive ? Math.min(12, 1.5 + p.frequencyKHz * 0.04) * eddyDir : 0;
+    this.eddyGroup.children.forEach((ring, idx) => {
+      ring.rotation.y += eddySpeed * 0.04 * (idx % 2 === 0 ? 1 : -1);
+      ring.material.opacity = fieldActive ? 0.85 : 0.15;
+    });
+
+    // 열전도 방향 화살표 (내부-외곽 온도 차이에 따라 방향/스케일 갱신)
+    this.heatFlowGroup.visible = Boolean(this.vis.heatFlow);
+    this.heatFlowGroup.position.y = yBase;
+    const grad = stats.tMax - stats.tMin;
+    this.heatFlowGroup.children.forEach((arrow) => {
+      const outward = stats.shells[stats.shells.length - 1] >= stats.shells[0];
+      const len = Math.max(0.015, Math.min(0.05, 0.018 + Math.abs(grad) * 0.0002));
+      arrow.setLength(len, 0.008, 0.006);
+      arrow.rotation.y = outward ? 0 : Math.PI;
+    });
+
+    // 전자기장 벡터
+    this.emVectorsGroup.visible = Boolean(this.vis.emVectors);
+    this.emVectorsGroup.position.y = yBase;
+    this.emVectorsGroup.children.forEach((arrow) => {
+      arrow.visible = fieldActive;
+      arrow.rotation.z = polarSign > 0 ? 0 : Math.PI;
+    });
+
+    // 온도 측정 프로브 업데이트
+    this.probeSurf.sprite.visible = Boolean(this.vis.tempProbes);
+    this.probeCore.sprite.visible = Boolean(this.vis.tempProbes);
+    if (this.vis.tempProbes) {
+      this.updateProbeText(this.probeSurf, `표면 ${stats.tMax.toFixed(1)}°C`);
+      this.updateProbeText(this.probeCore, `중심 ${stats.tMin.toFixed(1)}°C`);
+    }
+
+    // 고온 아지랑이 효과 (300°C 이상에서 점진적 발현)
+    if (this.mirageEl) {
+      const mirageStrength = Math.max(0, Math.min(1, (stats.tMax - 300) / 700));
+      this.mirageEl.style.opacity = (mirageStrength * 0.75).toFixed(2);
+      this.mirageEl.style.backdropFilter = mirageStrength > 0.05
+        ? `blur(${(mirageStrength * 2.2).toFixed(1)}px)`
+        : 'blur(0px)';
+    }
+
+    this.controls.autoRotate = this.autoRotate;
+    this.controls.update();
+    this.composer.render();
+  }
+
+  updateProbeText(probe, text) {
+    const { ctx, tex } = probe;
+    ctx.clearRect(0, 0, 180, 56);
+    ctx.fillStyle = 'rgba(12, 16, 23, 0.85)';
+    ctx.fillRect(2, 2, 176, 52);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, 176, 52);
+    ctx.fillStyle = '#e6edf7';
+    ctx.font = '600 18px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 90, 28);
+    tex.needsUpdate = true;
+  }
+
+  resize() {
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width));
+    const h = Math.max(160, Math.floor(rect.height - (document.getElementById('analytics-drawer')?.offsetHeight || 0)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.adaptiveScale;
+
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h);
+    this.bloomPass.setSize(w, h);
+  }
+
+  captureScreenshotDataUrl() {
+    this.composer.render();
+    return this.renderer.domElement.toDataURL('image/png');
+  }
+
+  dispose() {
+    this.renderer.dispose();
+  }
+}
+
+
+const PRESETS = {
+  steel_curie: {
+    materialId: 'carbon_steel',
+    voltage: 180,
+    current: 360,
+    frequencyKHz: 35,
+    turns: 7,
+    coilRadiusMm: 42,
+    coilPitchMm: 13,
+    targetDiamMm: 34,
+    targetPosMm: 0,
+    ambientTempC: 25,
+    coolingFactor: 1.0,
+    timeScale: 2.0
+  },
+  copper_hf: {
+    materialId: 'copper',
+    voltage: 240,
+    current: 480,
+    frequencyKHz: 120,
+    turns: 6,
+    coilRadiusMm: 44,
+    coilPitchMm: 14,
+    targetDiamMm: 36,
+    targetPosMm: 0,
+    ambientTempC: 25,
+    coolingFactor: 1.0,
+    timeScale: 2.0
+  },
+  graphite_crucible: {
+    materialId: 'graphite',
+    voltage: 200,
+    current: 400,
+    frequencyKHz: 60,
+    turns: 8,
+    coilRadiusMm: 48,
+    coilPitchMm: 15,
+    targetDiamMm: 38,
+    targetPosMm: 0,
+    ambientTempC: 25,
+    coolingFactor: 0.8,
+    timeScale: 2.0
+  },
+  ceramic_insulator: {
+    materialId: 'ceramic',
+    voltage: 160,
+    current: 320,
+    frequencyKHz: 80,
+    turns: 6,
+    coilRadiusMm: 45,
+    coilPitchMm: 14,
+    targetDiamMm: 36,
+    targetPosMm: 0,
+    ambientTempC: 25,
+    coolingFactor: 1.0,
+    timeScale: 2.0
+  }
+};
+
+export class LabUI {
+  constructor(engine, sceneController) {
+    this.engine = engine;
+    this.scene = sceneController;
+    this.history = [];
+    this.comparedRuns = [];
+    this.lastSampleTime = -1;
+
+    this.bindControls();
+    this.bindTabs();
+    this.syncControlsFromEngine();
+  }
+
+  bindControls() {
+    const matSelect = document.getElementById('sel-material');
+    Object.values(MATERIALS).forEach((m) => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.name;
+      matSelect.appendChild(opt);
+    });
+
+    const sliderDefs = [
+      { id: 'inp-voltage', key: 'voltage', outId: 'val-voltage', fmt: (v) => `${v} V` },
+      { id: 'inp-current', key: 'current', outId: 'val-current', fmt: (v) => `${v} A` },
+      { id: 'inp-freq', key: 'frequencyKHz', outId: 'val-freq', fmt: (v) => `${v} kHz` },
+      { id: 'inp-turns', key: 'turns', outId: 'val-turns', fmt: (v) => `${v} 회` },
+      { id: 'inp-radius', key: 'coilRadiusMm', outId: 'val-radius', fmt: (v) => `${v} mm` },
+      { id: 'inp-pitch', key: 'coilPitchMm', outId: 'val-pitch', fmt: (v) => `${v} mm` },
+      { id: 'inp-size', key: 'targetDiamMm', outId: 'val-size', fmt: (v) => `${v} mm` },
+      { id: 'inp-pos', key: 'targetPosMm', outId: 'val-pos', fmt: (v) => `${v} mm` },
+      { id: 'inp-ambient', key: 'ambientTempC', outId: 'val-ambient', fmt: (v) => `${v} °C` },
+      { id: 'inp-cooling', key: 'coolingFactor', outId: 'val-cooling', fmt: (v) => `${Number(v).toFixed(1)}x` },
+      { id: 'inp-speed', key: 'timeScale', outId: 'val-speed', fmt: (v) => `${Number(v).toFixed(1)}x` }
+    ];
+
+    this.sliderDefs = sliderDefs;
+
+    matSelect.addEventListener('change', (e) => {
+      this.engine.setParam('materialId', e.target.value);
+    });
+
+    sliderDefs.forEach(({ id, key }) => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', (e) => {
+        this.engine.setParam(key, e.target.value);
+        this.syncControlsFromEngine();
+      });
+    });
+
+    // 시각화 토글 칩
+    const visContainer = document.getElementById('vis-toggles');
+    VIS_LAYERS.forEach((layer) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `vis-chip ${layer.defaultOn ? 'active' : ''}`;
+      btn.textContent = layer.label;
+      btn.addEventListener('click', () => {
+        this.scene.vis[layer.id] = !this.scene.vis[layer.id];
+        btn.classList.toggle('active', this.scene.vis[layer.id]);
+      });
+      visContainer.appendChild(btn);
+    });
+
+    // 실험 제어 버튼
+    document.getElementById('btn-start').addEventListener('click', () => {
+      this.engine.startExperiment();
+      this.updateTransportButtons();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      this.engine.togglePause();
+      this.updateTransportButtons();
+    });
+
+    document.getElementById('btn-poweroff').addEventListener('click', () => {
+      this.engine.cutPower();
+      this.updateTransportButtons();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      this.engine.reset(this.engine.params.ambientTempC);
+      this.history = [];
+      this.lastSampleTime = -1;
+      this.updateTransportButtons();
+    });
+
+    document.getElementById('btn-autorotate').addEventListener('click', (e) => {
+      this.scene.autoRotate = !this.scene.autoRotate;
+      e.currentTarget.classList.toggle('active', this.scene.autoRotate);
+    });
+
+    document.getElementById('btn-screenshot').addEventListener('click', () => {
+      const url = this.scene.captureScreenshotDataUrl();
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `induction-lab-${Date.now()}.png`;
+      a.click();
+    });
+
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      this.exportCSV();
+    });
+
+    // 초보자 / 전문가 모드 및 테마
+    document.getElementById('btn-mode').addEventListener('click', (e) => {
+      const cur = document.documentElement.getAttribute('data-mode');
+      const next = cur === 'beginner' ? 'expert' : 'beginner';
+      document.documentElement.setAttribute('data-mode', next);
+      e.currentTarget.textContent = next === 'beginner' ? '초보자 모드' : '전문가 모드';
+    });
+
+    document.getElementById('btn-theme').addEventListener('click', (e) => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      this.scene.setTheme(next);
+      e.currentTarget.textContent = next === 'dark' ? '라이트 모드' : '다크 모드';
+    });
+
+    // 모바일 제어판 토글
+    document.getElementById('btn-panel').addEventListener('click', () => {
+      document.getElementById('control-panel').classList.toggle('open');
+    });
+
+    // 프리셋 및 저장/불러오기
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        const preset = PRESETS[key];
+        if (!preset) return;
+        this.engine.reset(preset.ambientTempC);
+        this.history = [];
+        this.lastSampleTime = -1;
+        Object.entries(preset).forEach(([k, v]) => {
+          this.engine.params[k] = v;
+        });
+        this.engine.recomputeInstantaneous(0.016);
+        this.syncControlsFromEngine();
+        this.engine.startExperiment();
+        this.updateTransportButtons();
+      });
+    });
+
+    document.getElementById('btn-save-state').addEventListener('click', () => {
+      localStorage.setItem('induction_lab_saved_state', JSON.stringify(this.engine.params));
+      alert('현재 실험 조건이 브라우저 저장소에 저장되었습니다.');
+    });
+
+    document.getElementById('btn-load-state').addEventListener('click', () => {
+      const raw = localStorage.getItem('induction_lab_saved_state');
+      if (!raw) {
+        alert('저장된 실험 조건이 없습니다.');
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      Object.entries(parsed).forEach(([k, v]) => {
+        if (k in this.engine.params) this.engine.params[k] = v;
+      });
+      this.engine.recomputeInstantaneous(0.016);
+      this.syncControlsFromEngine();
+    });
+
+    // 비교 기록
+    document.getElementById('btn-record-run').addEventListener('click', () => {
+      const stats = this.engine.getStats();
+      this.comparedRuns.push({
+        materialName: stats.material.name,
+        tMax: stats.tMax,
+        tAvg: stats.tAvg,
+        absorbedPowerW: stats.absorbedPowerW,
+        skinDepthMm: stats.skinDepthMm,
+        curieTempC: stats.material.curieTempC
+      });
+      this.renderCompareTable();
+    });
+
+    document.getElementById('btn-clear-runs').addEventListener('click', () => {
+      this.comparedRuns = [];
+      this.renderCompareTable();
+    });
+  }
+
+  bindTabs() {
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
+        this.scene.resize();
+      });
+    });
+  }
+
+  updateTransportButtons() {
+    const pauseBtn = document.getElementById('btn-pause');
+    pauseBtn.textContent = this.engine.paused ? '재개' : '일시정지';
+    pauseBtn.classList.toggle('active', this.engine.paused);
+  }
+
+  syncControlsFromEngine() {
+    const p = this.engine.params;
+    document.getElementById('sel-material').value = p.materialId;
+    this.sliderDefs.forEach(({ id, key, outId, fmt }) => {
+      const inputEl = document.getElementById(id);
+      const outEl = document.getElementById(outId);
+      inputEl.value = p[key];
+      outEl.textContent = fmt(p[key]);
+    });
+  }
+
+  renderCompareTable() {
+    const tbody = document.querySelector('#compare-table tbody');
+    tbody.innerHTML = '';
+    this.comparedRuns.forEach((r) => {
+      const tr = document.createElement('tr');
+      const skinStr = Number.isFinite(r.skinDepthMm) ? `${r.skinDepthMm.toFixed(2)} mm` : '절연체';
+      const curieStr = r.curieTempC !== null ? `${r.curieTempC} °C` : '해당 없음';
+      tr.innerHTML = `
+        <td>${r.materialName}</td>
+        <td>${r.tMax.toFixed(1)} °C</td>
+        <td>${r.tAvg.toFixed(1)} °C</td>
+        <td>${r.absorbedPowerW.toFixed(1)} W</td>
+        <td>${skinStr}</td>
+        <td>${curieStr}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  recordHistorySample(stats) {
+    if (stats.simTime === 0 && this.history.length === 0) {
+      this.history.push({ ...stats });
+      this.lastSampleTime = 0;
+      return;
+    }
+    if (stats.simTime - this.lastSampleTime >= 0.15) {
+      this.history.push({ ...stats });
+      this.lastSampleTime = stats.simTime;
+      if (this.history.length > 360) {
+        this.history.shift();
+      }
+    }
+  }
+
+  updateTelemetry(stats, fps, frameTimeMs) {
+    document.getElementById('hud-tmax').textContent = `${stats.tMax.toFixed(1)} °C`;
+    document.getElementById('hud-tavg').textContent = `${stats.tAvg.toFixed(1)} °C`;
+    document.getElementById('hud-pabs').textContent = `${stats.absorbedPowerW.toFixed(1)} W`;
+    document.getElementById('hud-eff').textContent = `${stats.heatingEfficiencyPct.toFixed(1)} %`;
+    document.getElementById('hud-fps').textContent = `${fps.toFixed(0)} FPS (${frameTimeMs.toFixed(1)}ms)`;
+
+    this.recordHistorySample(stats);
+    this.drawChart();
+  }
+
+  drawChart() {
+    const canvas = document.getElementById('chart-canvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const metric = document.getElementById('chart-metric').value;
+    const legendEl = document.getElementById('chart-legend');
+
+    if (this.history.length < 2) {
+      legendEl.textContent = '실험 시작 후 시계열 데이터가 기록됩니다.';
+      return;
+    }
+
+    let seriesList = [];
+    if (metric === 'temp') {
+      legendEl.textContent = '빨강: 최고온도(°C) | 주황: 평균온도(°C) | 파랑: 최저온도(°C)';
+      seriesList = [
+        { key: 'tMax', color: '#ef4444' },
+        { key: 'tAvg', color: '#f59e0b' },
+        { key: 'tMin', color: '#38bdf8' }
+      ];
+    } else if (metric === 'power') {
+      legendEl.textContent = '보라: 입력전력(W) | 초록: 흡수전력(W) | 하늘: 냉각손실(W)';
+      seriesList = [
+        { key: 'inputPowerW', color: '#a855f7' },
+        { key: 'absorbedPowerW', color: '#22c55e' },
+        { key: 'coolingLossW', color: '#38bdf8' }
+      ];
+    } else if (metric === 'energy') {
+      legendEl.textContent = '주황: 누적 소비 에너지 (J)';
+      seriesList = [{ key: 'cumulativeEnergyJ', color: '#f97316' }];
+    } else if (metric === 'efficiency') {
+      legendEl.textContent = '초록: 가열 효율 (%)';
+      seriesList = [{ key: 'heatingEfficiencyPct', color: '#22c55e' }];
+    } else if (metric === 'bfield') {
+      legendEl.textContent = '시안: 자기장 세기 (mT)';
+      seriesList = [{ key: 'bFieldMt', color: '#22d3ee' }];
+    } else {
+      legendEl.textContent = '노랑: 가열/냉각 속도 (°C/s)';
+      seriesList = [{ key: 'heatingRateCs', color: '#eab308' }];
+    }
+
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    seriesList.forEach((s) => {
+      this.history.forEach((pt) => {
+        const v = pt[s.key];
+        if (Number.isFinite(v)) {
+          if (v < minVal) minVal = v;
+          if (v > maxVal) maxVal = v;
+        }
+      });
+    });
+
+    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return;
+    if (Math.abs(maxVal - minVal) < 1e-6) {
+      maxVal += 1;
+    }
+
+    const padL = 10 * dpr;
+    const padR = 10 * dpr;
+    const padT = 10 * dpr;
+    const padB = 14 * dpr;
+    const plotW = Math.max(10, w - padL - padR);
+    const plotH = Math.max(10, h - padT - padB);
+
+    seriesList.forEach((s) => {
+      ctx.beginPath();
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2 * dpr;
+      this.history.forEach((pt, idx) => {
+        const x = padL + (idx / (this.history.length - 1)) * plotW;
+        const norm = (pt[s.key] - minVal) / (maxVal - minVal);
+        const y = padT + (1 - Math.max(0, Math.min(1, norm))) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  exportCSV() {
+    if (this.history.length === 0) {
+      alert('내보낼 측정 데이터가 없습니다.');
+      return;
+    }
+    const headers = [
+      'time_s',
+      'max_temp_C',
+      'avg_temp_C',
+      'min_temp_C',
+      'input_power_W',
+      'absorbed_power_W',
+      'cooling_loss_W',
+      'cumulative_energy_J',
+      'efficiency_pct',
+      'b_field_mT',
+      'heating_rate_Cs'
+    ];
+    const lines = [headers.join(',')];
+    this.history.forEach((pt) => {
+      lines.push([
+        pt.simTime.toFixed(2),
+        pt.tMax.toFixed(2),
+        pt.tAvg.toFixed(2),
+        pt.tMin.toFixed(2),
+        pt.inputPowerW.toFixed(2),
+        pt.absorbedPowerW.toFixed(2),
+        pt.coolingLossW.toFixed(2),
+        pt.cumulativeEnergyJ.toFixed(2),
+        pt.heatingEfficiencyPct.toFixed(2),
+        pt.bFieldMt.toFixed(3),
+        pt.heatingRateCs.toFixed(3)
+      ].join(','));
+    });
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `induction-lab-data-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+}
+
+
+const canvas = document.getElementById('sim-canvas');
+const mirageEl = document.getElementById('mirage-overlay');
+
+const engine = new InductionPhysicsEngine();
+const sceneController = new InductionScene(canvas, mirageEl);
+const ui = new LabUI(engine, sceneController);
+
+window.addEventListener('resize', () => {
+  sceneController.resize();
+});
+
+let lastFrameTime = performance.now();
+let fpsAccumTime = 0;
+let fpsFrameCount = 0;
+let currentFps = 60;
+let currentFrameMs = 16.6;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  const rawDtSec = Math.max(0.0005, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+  currentFrameMs = rawDtSec * 1000;
+
+  fpsAccumTime += rawDtSec;
+  fpsFrameCount += 1;
+  if (fpsAccumTime >= 0.5) {
+    currentFps = fpsFrameCount / fpsAccumTime;
+    sceneController.setAdaptiveQuality(currentFps);
+    fpsAccumTime = 0;
+    fpsFrameCount = 0;
+  }
+
+  engine.step(rawDtSec);
+  const stats = engine.getStats();
+  sceneController.update(engine, stats);
+  ui.updateTelemetry(stats, currentFps, currentFrameMs);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
